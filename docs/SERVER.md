@@ -1,6 +1,6 @@
 # 云服务器使用说明（SPEC 一律在服务器上跑）
 
-服务器 <server-ip>：64 核、121 GB 内存。本机只做构建、gate、lint、综合和短跑。**直接 `ssh -i` 会被策略拒绝，只能走 `fleet.sh`。**
+服务器 <server-ip>（2026-11-10 起；之前是 <server-ip>、<server-ip>，地址写在被忽略的 `hosts.txt` 里，换服务器时以它为准）：64 核、121 GB 内存。本机只做构建、gate、lint、综合和短跑。**直接 `ssh -i` 会被策略拒绝，只能走 `fleet.sh`。**
 
 ## 0. 规则
 
