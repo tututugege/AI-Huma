@@ -7,7 +7,7 @@
 | **硬件 PMU** | rtl `rtl/pmu/`（计数器块 + HPM CSR），事件由核内已有信号产生 | 每个事件是“某个信号每拍加几”；64 位计数器；软件能读；顶层 TMA 一、二级只靠这些计数器就能算 | 看不到“是哪条指令”；计数器个数有限（8 个可编程 + cycle/instret） |
 | **trace-model 分析层** | trace-model `back-end/Pmu*.cpp`、`scripts/pmu/pmu_report.py` | 同样的计数器（全部同时计）+ 谁堵住了提交的逐 PC 画像、直方图（每拍提交数、ROB/LDQ/STQ 占用、未完成缺失数）、按时间的相位曲线 | 不是硬件，不能随 RTL 上芯片 |
 
-事件表 [trace-model `include/pmu_events.def`](../trace-model/include/pmu_events.def)（2026-11-12：85 个事件，其中 19 个标 `// model-only`，RTL 生成器跳过，所以 RTL 事件总线 `PMU_NUM_EV` = 66；本文最初写的 52 个事件已过时）是**唯一来源**：trace-model 的事件向量、RTL 的 `pmu_ev_pkg.sv`（`rtl/scripts/gen_pmu_pkg.py` 生成）、分析脚本都读它，事件号在三处含义相同。
+事件表 [trace-model `include/pmu_events.def`](../trace-model/include/pmu_events.def)（2026-11-28：93 个事件，其中 27 个标 `// model-only`，RTL 生成器跳过，所以 RTL 事件总线 `PMU_NUM_EV` = 66；本文最初写的 52 个事件已过时）是**唯一来源**：trace-model 的事件向量、RTL 的 `pmu_ev_pkg.sv`（`rtl/scripts/gen_pmu_pkg.py` 生成）、分析脚本都读它，事件号在三处含义相同。
 
 ## 1. 事件与 TMA
 
@@ -53,7 +53,7 @@ PMU=1 PMU_OUT=out/dhry PMU_INTERVAL=5000 build/simulator prog.bin   # 另写 4 �
 python3 scripts/pmu/pmu_report.py out/dhry --elf prog.elf           # 谁堵住了提交 / 误预测热点 / 相位
 ```
 
-- 默认关（`PMU` 未设置）：不采样、不打印；开关与否周期数逐个相同（见第 5 节）。检查点模式只统计测量窗口（预热结束或前门恢复的 mret 处清零）。
+- 默认开（2026-11-19 起；`PMU=0` 关掉，关掉时不采样、不打印）；开关与否周期数逐个相同（见第 5 节）。检查点模式只统计测量窗口（预热结束或前门恢复的 mret 处清零）。
 - 输出：`<prefix>_events.csv`（全部计数）、`_hist.csv`（直方图）、`_pc.csv`（逐 PC：提交数、做最老未完成指令的周期数、其中等 L1D 缺失的周期数、因它丢掉的 dispatch 槽数、误预测数）、`_series.csv`（区间增量）。
 - `pmu_report.py` 把逐 PC 汇总成：堵塞最多的指令（带符号）、按指令类型、按代码页、误预测热点（前 1/5/20 条分支占多少）、相位表、直方图。
 - 与旧的 TMA（2026-11-02 随统计套件删除，在 `488efe8^`）的区别：旧版逐项重复计数且口径随便（例如 IQ 是兜底桶）；新版恒等式严格成立、每个事件都是“一个信号每拍加几”、可以原样搬进 RTL。
@@ -83,7 +83,7 @@ RTL tier 1（`rtl/pmu/pmu_ev_core.sv`，`core_top` 里实例化，事件总线 `
 现在 function-model、trace-model IDU、RTL CSR 都把 `mcycle/minstret/mhpm*/mcountinhibit/mcounteren` **当作不存在**（访问 → 非法指令，OpenSBI 靠这个探测并关闭相关功能，见 `Idu.cpp` 里 `is_known_csr` 的注释）。让软件读到计数器 = 改 ISA 约定：
 
 1. function-model 要实现这些 CSR（计数值与周期有关，function-model 没有周期）→ 逐条对比对这些 CSR 读要用 RTL 值覆盖（Spike 那边已有 `force_sync` 类似机制）。
-2. OpenSBI/Linux 探测到计数器后行为会变（可能打开 perf 相关路径），Linux 13 段重新跑。
+2. OpenSBI/Linux 探测到计数器后行为会变（可能打开 perf 相关路径），Linux 26 段重新跑。
 3. trace-model IDU 的 `is_known_csr` 加这些地址。
 
 建议先**不做**软件可见：用测试平台直接读总线做 RTL 对齐（第 4 节验收），软件可见作为单独一步（需要你决定要不要改这个约定）。
@@ -107,7 +107,7 @@ RTL tier 1（`rtl/pmu/pmu_ev_core.sv`，`core_top` 里实例化，事件总线 `
 
 ## 7. SPEC 的 TMA（每个程序权重最高的 SimPoint，10M 预热 + 10M 测量，trace-model，2026-11-07）
 
-`trace-model-pmu/scripts/pmu/spec_tma.sh <outdir>` 跑、`spec_summary.py <outdir>` 出表；原始 CSV 在 `~/personal/AI-Huma-data/pmu_spec/`。每个程序一个点，只看“瓶颈是什么”，不是该程序的整体数字；12 个点槽位恒等式违反都是 0。
+`trace-model/scripts/pmu/spec_tma.sh <outdir>` 跑、`spec_summary.py <outdir>` 出表；原始 CSV 在 `~/personal/AI-Huma-data/pmu_spec/`。每个程序一个点，只看“瓶颈是什么”，不是该程序的整体数字；12 个点槽位恒等式违反都是 0。
 
 ```
 benchmark          IPC |   Ret BadSp    FE    BE | mispr wrong |  fLat   fBW |   Mem   L1m  Core |   ROB    IQ   LSQ | brMPKI L1dMPKI iMPKI  MLP
