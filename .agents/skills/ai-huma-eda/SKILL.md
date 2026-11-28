@@ -40,7 +40,7 @@ done; wait' | sort
   ```bash
   export PATH="$HOME/rv64spec/verilator_src/bin:$PATH"
   ```
-  （使用 5.052。）为 `eda` 长跑（如 27 窗 Linux 对齐）构建 `soc_tb` 时，**默认开启 8 线程**（`SOC_VOPT="--threads 8" SOC_COPT="-O2 -march=x86-64-v3 -mtune=generic"`，实测 `eda-09` 上 `7.11×` 加速、本机 9950X3D 上 `7.29×` 加速）；静态链接多线程 `soc_tb` 时需带 `-Wl,--whole-archive -lpthread -Wl,--no-whole-archive -latomic`。
+  （使用 5.052；Mac 上 Homebrew 版已是 5.052。）为 `eda` 长跑（如 26 窗 Linux 对齐）构建 `core_tb`（`tb/core/build.sh`，改名前叫 `soc_tb`）时，**默认开启 8 线程**（`CORE_VOPT="--threads 8" CORE_COPT="-O2 -march=x86-64-v3 -mtune=generic"`；`scripts/build_soc64_linux.sh` 默认 4 线程，用 `THREADS=8`，实测 `eda-09` 上 `7.11×` 加速、本机 9950X3D 上 `7.29×` 加速）；静态链接多线程 `core_tb` 时需带 `-Wl,--whole-archive -lpthread -Wl,--no-whole-archive -latomic`。
 - **Python 兼容**：`eda` 节点默认 `python3` 是 **Python 3.6.8**，脚本中禁止使用 `:=`、`match` 等 3.8+ 语法。
 
 ## 4. NFS 关键目录与 SPEC06 运行口径

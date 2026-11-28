@@ -27,12 +27,12 @@ description: >-
 
 - **`trace-model`**：
   - `python3 scripts/comb/comb_graph.py --check` 0 隐患。
-  - `run_gate.sh`（默认 `RVC=1` 非 C 程序）与 `run_gate_c.sh`（带 C 程序）门禁全部通过且周期等于新基线。
+  - `run_gate.sh`（默认 `RVC=1` 非 C 程序；另以 `PF_ENABLE=0 BASELINE=results/baseline/baseline_nopf.csv` 跑关预取的一遍）与 `run_gate_c.sh`（带 C 程序）门禁全部通过且周期等于新基线。
   - 大程序（`dhrystone`、`coremark`、`memory-stress`、`smc-*`）核对通过。
   - **必跑 Linux 启动**：`scripts/linux_check.sh <模拟器> ~/rv64spec/linux_j.bin` 到 `rv64 login:` 无 oops/panic。
-- **`rtl`**（本机跑 Verilator 前须先 `export PATH="$HOME/rv64spec/verilator_src/bin:$PATH"` 切到 5.052）：
+- **`rtl`**（在 `iprc-jump` 上跑 Verilator 前须先 `export PATH="$HOME/rv64spec/verilator_src/bin:$PATH"` 切到 5.052；Mac 上 Homebrew 版已是 5.052）：
   - `scripts/lint.sh`、`scripts/lint_chip.sh` 0 警告。
-  - `scripts/fm_gate.sh` 全部通过（0 不一致，周期与 `ref_cycles.txt` 0 处不同，串口输出核对一致）。
+  - `scripts/fm_gate.sh` 全部通过（0 不一致，周期与 `ref_cycles.txt` 0 处不同，串口输出核对一致）；关键改动加跑随机上电门禁（`docs/WORKFLOW.md` 3.2 节）。
   - Linux 检查点窗口 `scripts/linux_segments_cmp.sh` 全部 PASS（PT/UP 指纹全程相等，逐条检查 0 不一致），合入前最终确认完整从复位启动 `scripts/linux_gate.sh`（上 `eda` 集群）。
 - **性能与面积**：
   - 固定负载（dhrystone 64 次、coremark 2 次、memory-stress-small）+ `eda` 集群 SPEC06（默认带 `PMU=1`；旧基线先查记录不重跑）。
@@ -45,7 +45,7 @@ description: >-
 2. [docs/EXPLORATION.md](../../../docs/EXPLORATION.md)：对应 `EXP-xxx` 状态改为“已合入”（历史正文不改写）。
 3. [docs/TODO.md](../../../docs/TODO.md)：删除已完成项，补充新发现的遗留或收尾项。
 4. [docs/LOG.md](../../../docs/LOG.md)：每个 commit 追加一行（做了什么、验证结果、结论、EXP 编号）。
-5. [README.md](../../../README.md) 及受影响子仓库文档（`rtl/docs/modules/<模块>.md`、`ENV_VARS.md`、`docs/GUIDE.md`）：清理过时的状态词、已删开关、失效链接与不一致数字。
+5. [README.md](../../../README.md)、[GEMINI.md](../../../GEMINI.md)、`.agents/skills/*/SKILL.md` 及受影响子仓库文档（`rtl/docs/modules/<模块>.md`、`ENV_VARS.md`、`docs/GUIDE.md`）：清理过时的状态词、已删开关、失效链接与不一致数字。
 
 ## 5. 更新总仓库指针
 
