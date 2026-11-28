@@ -2,9 +2,7 @@
 
 AI-Huma 是一个乱序 RISC-V CPU 的设计项目：人定方向和验收标准，AI 做大部分设计、验证和实现工作。
 
-我们从一个开源模拟器（tututugege/simulator）出发建立起点，随后完成了向 `rv64gc` + `Sv39` 的全面演进与 60 余项体系结构探索。经过前端块级预测与双块融合、后端扩窗与稀疏检查点重构、L2 TLB / Berti / BOP / Bingo 访存层次升级、Load L2 推测唤醒、Radix-4 Booth 乘法 / Radix-16 Early-out 除法以及**全套自研可综合 RV64FD FPU** 的全栈落地，项目在 SPEC06 INT 386 点上曾达到 **`15.33 分/GHz`**（1 GHz 旧口径；2 GHz 新口径的当前数字见下文），且 `function-model` / `trace-model` / `rtl` 三仓逐程序周期 100% 对齐。
-
-当前项目已进入**物理实现与时序收敛新阶段**：在保持 15+ 分/GHz 架构竞争力的同时，集中推进剩余超 100 层模块的逻辑深度压缩与 Synopsys DC 工艺库时序/面积/功耗综合，持续探索人机协同的 Agentic CPU 设计范式。
+从开源模拟器 tututugege/simulator 出发，已演进到 `rv64gc` + `Sv39` 的乱序核，做过 70 余项体系结构探索；function-model / trace-model / rtl 三者逐条行为一致、逐程序周期对齐。现阶段的重点是时序收敛和下一轮微架构（见 [docs/TODO.md](docs/TODO.md)）。
 
 ## 名字的由来
 
@@ -24,17 +22,17 @@ AI-Huma 有两层意思：
 
 ## 三个部分
 
-| 部分 | 目录 | 作用 |
-|---|---|---|
-| **function-model** | `function-model/` | 功能模型：只管指令执行的结果（寄存器、访存、CSR、分页），不管时序。基于 tututugege/GenSimpoint，库名 `librefcpu`；main 上为 rv64gc（`XLEN=64`、`FP=1`；`RVC=1` 构建带 C 扩展的版本）。也负责 SPEC 的 BBV/SimPoint/检查点生成。 |
-| **trace-model** | `trace-model/` | 我们的时序模型和架构探索平台：起点由 tututugege/simulator 蒸馏而来，不计算数据值，分支方向/目标、地址、store 数据、CSR 写数据都来自功能模型提供的“事实”，只保留周期精确的时序行为。核参数的唯一来源（`include/config.h`）；运行时读取的环境变量全部列在 [trace-model/docs/ENV_VARS.md](trace-model/docs/ENV_VARS.md)。建模方式和代码风格见 trace-model 的 [README](trace-model/README.md)，一拍的调度（模块声明、自动生成、改了模块之后怎么做）见 [trace-model/docs/SCHEDULING.md](trace-model/docs/SCHEDULING.md)（`scripts/comb/comb_graph.py --check` 核对）。 |
-| **rtl** | `rtl/` | 我们的 SystemVerilog 实现：包含核+存储子系统（`soc_top`，由 `tb/core/core_tb` 守护与 `trace-model` 逐拍周期对齐及 `function-model` 逐条对拍）与流片向全片 SoC 顶层（`chip_top`，含双层 ARM IHI 0022E Full-AXI4 互联与真实片上外设，由 `tb/soc/soc_tb` 与 `scripts/soc_gate.sh` 守护）；核参数包由 `trace-model/include/config.h` 生成（`make cfg`）。 |
+| 部分 | 作用 |
+|---|---|
+| **function-model** | 功能模型（`librefcpu`）：只管指令执行结果，不管时序；也负责 SPEC 的 SimPoint 和检查点。定义"对不对"。 |
+| **trace-model** | 时序模型和架构探索平台：不算数据值，值由功能模型提供，只模拟周期。核参数的唯一来源（`include/config.h`）。定义"快不快"。 |
+| **rtl** | SystemVerilog 实现：核 + 存储子系统（`soc_top`，测试台 `tb/core`）和全片 SoC（`chip_top`，测试台 `tb/soc`）。配置包由模型的 `config.h` 生成。 |
 
-三者的关系：function-model 定义“对不对”（架构行为），trace-model 定义“快不快”（周期）并用来做架构探索；rtl 的架构行为必须与 function-model 一致，合入 main 时同一配置下的周期必须与 trace-model（默认配置即 RTL 配置，无需额外环境变量）逐个程序相等。
+rtl 的行为必须与 function-model 一致；合入 main 时同一配置下每个程序的周期必须与 trace-model 相等（模型默认配置就是 RTL 配置）。
 
 ## 仓库结构
 
-`AI-Huma` 本身是**总仓库**，只放全项目文档（`docs/`）、文档检查脚本（`scripts/doc_lint.py`）、快速 PPA 估算脚本（`scripts/ppa_est.py`）、AI 助手规则（`GEMINI.md`、`.agents/skills/`）和忽略规则；三个子项目是各自独立的 git 仓库，作为 **git 子模块**引用（`.gitmodules` 指向 `git@github.com:tututugege/AI-Huma-{func,trace,rtl}.git`）。
+`AI-Huma` 是总仓库，只放全项目文档（`docs/`）、AI 助手规则（`GEMINI.md`、`.agents/skills/`）和两个小脚本（`scripts/doc_lint.py`、`scripts/ppa_est.py`）；三个子项目是独立的 git 仓库，作为子模块引用。
 
 ```text
 AI-Huma/
@@ -51,26 +49,18 @@ cd AI-Huma
 git submodule update --init          # 取出 function-model、trace-model、rtl
 ```
 
-- 子模块指针记录的是各子仓库 `main` 上已提交的 commit；分支和合入规则见 [docs/WORKFLOW.md](docs/WORKFLOW.md)。推送由用户决定。
-- 生成的数据（SPEC 检查点、Linux 镜像与检查点库）不进仓库：当前开发机（`iprc-jump`）上的本地 Linux 镜像在 `~/rv64spec/linux_j.bin`，集群共享的 SPEC06 rv64gc（535 点 / 标准 386 点）与 Linux 26 段检查点库在 `eda` NFS `/nfs_global/S/houruyao/{spec06_rv64gc,linux_ckpt_rv64gc}`（详见 [docs/SERVER.md](docs/SERVER.md)）；构建产物都在各仓库被忽略的 `build*` 目录里。
+- 子模块指针指向各子仓库 `main` 上的提交；分支和合入规则见 [docs/WORKFLOW.md](docs/WORKFLOW.md)，推送由用户决定。
+- 生成的数据（SPEC 检查点、Linux 镜像和检查点库）不进仓库，在 `eda` 集群的 NFS 上，见 [docs/SERVER.md](docs/SERVER.md)。
 
 ## 文档
 
-**从 [docs/GUIDE.md](docs/GUIDE.md) 开始**：它列出全部文档、各管什么、遇到什么事该看哪份。最常用的几份：
-
-- [docs/WORKFLOW.md](docs/WORKFLOW.md)：规则和流程（分支与提交、正确性标准、harness、实验流程、合入 main 的步骤、文档整理）。
-- [docs/TODO.md](docs/TODO.md)：全项目唯一的待办清单。
-- [docs/MAIN_RECORDS.md](docs/MAIN_RECORDS.md)：每次合入 main 的性能、面积和“变化”；**当前数字以这里为准**。
-- [docs/EXPLORATION.md](docs/EXPLORATION.md)：架构探索记录；[docs/LOG.md](docs/LOG.md)：每个 commit 一行。
-- [docs/PMU.md](docs/PMU.md)：性能监控单元与 TMA；[docs/SERVER.md](docs/SERVER.md)：`iprc-jump` 与 `eda` 集群怎么编译、跑 SPEC。
-- [trace-model/docs/ENV_VARS.md](trace-model/docs/ENV_VARS.md)：时序模型的全部环境变量（默认值、用途）；[trace-model/docs/SCHEDULING.md](trace-model/docs/SCHEDULING.md)：模块写法、接口声明、调度生成和工具看不见的共享状态。
+从 [docs/GUIDE.md](docs/GUIDE.md) 开始：遇到什么事看哪份。规则和流程在 [docs/WORKFLOW.md](docs/WORKFLOW.md)，待办在 [docs/TODO.md](docs/TODO.md)，**当前数字以 [docs/MAIN_RECORDS.md](docs/MAIN_RECORDS.md) 为准**。
 
 ## 核心原则
 
-- **正确性 = 架构行为与 function-model 一致**（2026-11-04 起）。RTL 整核测试平台每提交一条指令，function-model 执行一条，比较提交 PC 和目的寄存器的值；Linux 从复位启动到登录提示符是整机检查。
-- **周期数、IPC 是性能指标，也是优化的对象**。原模型的周期只是起点，不再是标准；探索的结论先在 trace-model 上验证，再同步到 RTL，合入 main 时两者周期逐个相等。
-- **旧的逐模块锁步 / trace 回放 / 变异检查体系已退役**（归档在 rtl 标签 `legacy-reference`）。
-- **目标是方法，而不只是代码**：AI 和人能否系统地做 CPU 架构优化——每个想法先在模型上量化，再落到 RTL，保证正确，留下可复用的验证手段和完整记录（包括负面结果）。
+- **正确性 = 架构行为与 function-model 一致**：RTL 每提交一条指令就和 function-model 比一次 PC 和目的寄存器；Linux 从复位启动到登录是整机检查。
+- **周期、IPC 是要优化的指标**：想法先在 trace-model 上量化，再落到 RTL，合入时两者周期逐个相等。
+- **目标是方法，而不只是代码**：AI 和人能否系统地做 CPU 架构优化——每个想法先量化、再实现、保证正确，留下可复用的验证手段和完整记录（包括负面结果）。
 
 ## 🏆 里程碑：SPEC06 INT 突破 **15 分/GHz**（1 GHz 旧口径 **`15.33 分/GHz`**，2026-11-23；之后改用 2 GHz 口径，当前 `main` 的数字见下表最后几行）
 
@@ -97,21 +87,9 @@ git submodule update --init          # 取出 function-model、trace-model、rtl
 | **EXP-072** | EXU 无阻塞重构（去 `ready/consume`、ISU 确定性 DIV/FDIV 占槽）+ 真 5 物理 AGU（`ISSUE_WIDTH = 19`，`ISS_REF_AGU` 清零），`exu_ctrl` −38.8%、`exu` FF −22.4% | `13.30 /GHz` | +0.14%（vs EXP-070） |
 | **EXP-073** | **最新阶段**：后端五墙合一时序切分（`ISS→RR` 两拍 + L1 推测唤醒 `lf=7` / 14 路唤醒 + WBP v2 / 预寄存 SC + `FP_FMA_LAT=4` + Dispatch/IQ/LSU 切链），去 `SRAM_BLACKBOX` | 待重跑 | 待重跑（本地 `77/77` + `fuzz 50/50` + TM `62+62+68` 全通） |
 
-## 当前状态（2026-11-28）
+## 当前状态
 
-README 只写概况，**各次合入的数字、配置变化和已知回退以 [docs/MAIN_RECORDS.md](docs/MAIN_RECORDS.md) 与 [docs/EXPLORATION.md](docs/EXPLORATION.md) 为准**，在做的事见 [docs/TODO.md](docs/TODO.md)。
-
-- **当前微架构配置**（`trace-model` 默认配置 = `rtl` 配置，零环境变量）：
-  - **ISA**：`rv64gc`（`rv64imafdc` + `Sv39`，默认 `XLEN=64`、`FP=1`、`RVC=1`；`rv32` 归档在各仓 `rv32-legacy` 分支）。
-  - **前端**：Unified FTQ-64（`PTAB+FA+FTQ` 合一、同步 1R1W `ftq_meta`、零 `ptab_bypass`）+ Clean BPU v11（`uFTB` S0 + 1RW 8-bank FTB1/TAGE/ITT S1/S2）+ 同页双取（Same-Page 2-Fetch）+ 真 4-Bank 1R1W ICache + 2 读口 ITLB + 实 AXI FDIP，8 宽译码。
-  - **重命名与后端窗口**：`PRF=256`（INT）+ `FPRF=96`（FP）、紧凑 `ROB=256`、9-bit `{rob_flag, rob_idx}` 循环年龄冲刷（无 31 分支上限）；2 级流水重命名 + 稀疏 `K=4` 检查点 + 本地 `ren_log` 前向 Walk + `c.mv` 组内 1-hop 移动消除；Dispatch 分离 `dis_fire` 选通并由 IQ 入队侧叠加同拍唤醒。
-  - **发射与执行**：**`ISS → RR → EX/LSU` 两拍切分**（`iss_rr_reg`）；6 发射队列（双 32 项 INT + 合并 MEM + STD + `IQ_BR=64` + FP，寄存 `used_q`/`ready_num_q`）、`ISSUE_WIDTH = 19`、真 5 物理 AGU（共用口 4 发射直选）、非阻塞 EXU + ISU 确定性 `div_spec_mask`/`fdiv_spec_mask` 占槽与提前 2 拍 `wb_in2` 屏蔽 + 唤醒驱动 6 位二维 EXU Bypass（1 拍 ALU 孙代取消）；6 ALU + 2 BRU + 2 Radix-4 Booth 3 拍流水 MUL + 1× Radix-16 Early-out 变延迟 DIV + **全套自研可综合 RV64FD FPU（4 拍流水 `FP_FMA_LAT=4`）**。
-  - **访存与缓存体系**：分级 LSU（并行 L2a CAM + 256b STQ Bloom Filter + L2a/L2b STLF + DTLB 预存 `ppn_p1/m1` + 寄存 `trp_v`/`trp_ge_q`）+ 访存推测 + **L1 推测唤醒（256×2b PC 预测 + `NWBP=2` 解耦 WBP + 14 路 LSU 唤醒 + 最低优先级预寄存 SC）** + 硬件 Berti 预取 + 4 MiB 16 路 SRRIP LLC（BOP + Bingo 4KB）+ 统一 L2 TLB（1024×4 1RW SRAM）+ 16 项 Sv39 PWC + 2 GHz / 32 ns / DRAMsim3 `DDR4_8Gb_x8_3200`。
-- **综合与面积（Synopsys DC `W-2024.09-SP2` + TSMC 28nm HPC+）**：全面转入 `SYNTH_TSMC28_SRAM`（`EXP-073` 已移除 `SRAM_BLACKBOX`）真实 SRAM 宏签核——实宏 `bpu`（156 颗真宏）**`877 MHz`（纯逻辑面积 `385.4k um²`，总面积 `2.076 mm²`）**、`front_top`（436 真宏，`4.229 mm²`）WNS 压降至 **`−0.86 ns`（`662 MHz`）**；`EXP-073` 后端五墙切分后前后端关键路径统一 DC/Tier 1 综合待重跑（详见 [rtl/docs/09-synthesis-report.md](rtl/docs/09-synthesis-report.md) §15–23）。
-- **验证状态**：
-  - `trace-model`：`comb_graph.py --check` 0 隐患；`run_gate.sh` 62/62、`PF_ENABLE=0` 62/62、`run_gate_c.sh` 68/68；rv64gc Linux `linux_check.sh`（`linux_j.bin`）启动到 `rv64 login:` PASS（0 oops/panic）。
-  - `rtl`：`lint_chip.sh` / `lint_soc.sh` 0 告警；`SOC_FM=1 SOC_SVA=1 SOC_XINIT_UNIQUE=1 fm_gate.sh` **77/77 PASS（0 FM/SVA 错、0 周期差）**；`fuzz_run.py --seeds 50 --strict` **50/50 PASS**；`common_prims`/`wb_gate`/`fp_synth_check`/`div_check` 全通；`riscv-tests` / `eda` 集群 Linux 26 窗 / `soc_gate --linux`（上轮 `EXP-072` 全通，`EXP-073` 合入后待集群统一重跑）。
-- **未合入的探索**：sdip 预取器（EXP-026）、BC_CORE 预取（EXP-043）、1MB/2MB L2 + 16MB L3 层级探索（EXP-057/067，`15.41 /GHz` @ 2 GHz）、其余探索见 [docs/EXPLORATION.md](docs/EXPLORATION.md) 索引。
+当前配置、验证结果和综合数字以 [docs/MAIN_RECORDS.md](docs/MAIN_RECORDS.md) 为准；进行中的工作见 [docs/TODO.md](docs/TODO.md) 和 `docs/exp/WIP-*-handoff.md`；未合入的探索见 [docs/EXPLORATION.md](docs/EXPLORATION.md)。
 
 ## 复现
 
@@ -134,5 +112,5 @@ SOC_FM=1 CORE_OUT=$PWD/build/core_fm bash tb/core/build.sh  # core_tb（soc_top�
 bash scripts/fm_gate.sh $PWD/build/core_fm/obj/core_tb $PWD/build/gate   # 77/77，并报告与 ref_cycles.txt 周期不同的个数
 ```
 
-- **默认配置即 RTL 配置（不靠环境变量对齐）**：2026-11-19 起已删除 `LSU_PIPE_NOWD` 看门狗开关，trace-model 与 RTL 默认均为 `XLEN=64 FP=1 RVC=1`，比周期和跑 SPEC 均不需要额外环境变量；PMU 默认开（`PMU=0` 关闭）。
-- **Linux 镜像与大规模集群任务**：本机 Linux 镜像在 `~/rv64spec/linux_j.bin`；SPEC06、全量 26 窗 Linux 对齐和 DC / PrimeTime 综合上 `eda` 集群（Mac 本机装有 Yosys + yosys-slang），见 [docs/SERVER.md](docs/SERVER.md)。
+- 模型默认配置就是 RTL 配置：比周期、跑 SPEC 都不设环境变量；PMU 默认开（`PMU=0` 关）。
+- SPEC、Linux 26 窗、完整 Linux、DC 综合在 `eda` 集群上跑，见 [docs/SERVER.md](docs/SERVER.md)；合入门槛和每晚回归见 WORKFLOW 第 8 节。

@@ -123,6 +123,16 @@ Linux s04 / s12 两个窗口 RTL 与模型的指纹都和 A+B 版本逐行相同
   `lsu2exe_*wb_req_uop_*` 去掉重复；模型配置拼写 `LSU_PEPLAY_WAIT_CYCLES` → `LSU_REPLAY_WAIT_CYCLES`；组合信号 `bb_oh_q`、`uop_q` 去掉 `_q`。测试台、`.vlt`、字段表同步改。
 验证：`lint_chip` / `lint_soc` 0；`fm_gate` 77/77、0 周期差；`soc_gate` 11/11；单元测试通过；模型 77 个参考程序周期全同、门禁 62/62、68/68、调度检查不变。
 
+## 3.7 RTL 清理 F：前端结构 + lint 体系（2026-11-29）
+
+- `inst_fifo` 每项 652 → 371 位（A / B 两段在写入前拼成一个 16 半字窗口，省约 4.5k 触发器）；`icache_resp` 只输出用到的半字；分支种类只由 `predecode_lane` 译一次（删 `front_slot_kind`）；RAS 覆盖表收成一槽；`front_ctrl` 并回一个文件；`rvc_expand` 删 RV32 分支。新测试 `tests/fe_clean_f`（取指链、译码、控制、`bpu_spec` 四个新旧对比，各 1M，0 差异）。
+- `front_head_fix` 改了，它综合 / 仿真两种写法的形式证明要重跑（`06-equivalence-policy.md` 第 4 节已注明，需 ~16 GB 内存）。
+- svlint S10（体量）改成提示：大约 800 行 / 120 行的 `always_comb` 时提醒，不算失败。
+- `lint.sh` 每个目录只编它用到的包，svlint 和 Verilator 两步都跑；各包去掉整包的 UNUSEDPARAM 豁免，死常量由全片 lint 判（0 个）。
+  因为现在每个目录都真跑 Verilator，`exu_fu` 的 5 个 FP 核（`fp_div_core`、`fp_fcvt_core`、`fp_fma_core`、`fp_i2f_core`、`fp_misc_core`）的 LATCH / 未用信号告警显出来了（原来就有），全仓 `lint.sh` 因此还不是 0，待处理。
+- 文档精简：GUIDE 125 → 53 行、WORKFLOW 233 → 161 行（新增第 8 节：合入门槛与每晚回归）、SERVER 175 → 103 行、4 个 skill 266 → 88 行、README 去掉重复的"当前状态"。
+验证：`lint_chip` / `lint_soc` 0；`fm_gate` 77/77、0 周期差；`soc_gate` 11/11；单元测试全过。
+
 ## 3.4 Linux 窗口对不上（fe-2ahead 原有问题；2026-11-29 找到并修在模型侧）
 
 本机用 `linux_segments_cmp.sh` 跑 s04、s12 两个窗口（`AI-Huma-data/linux_rv64gc/ckpt`，各 400 万周期）：逐条对功能模型 0 处不一致，
