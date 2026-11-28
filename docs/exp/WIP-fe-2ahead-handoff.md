@@ -55,6 +55,14 @@ git -C rtl checkout -B rtl/fe-2ahead 4608ddf53a5281447e95c62a63961e4a46792257
 
 ---
 
+## 2.4 接手结论（2026-11-28，Mac 本机实测）
+
+- **44/77 不是 RTL 回退，是参考表的配置错了**。模型 `front-end/BPU/BpuSc.h` 里 `FE_*` 开关的默认值是旧配置（全 0），RTL 配置要 12 个环境变量（`rtl/docs/modules/bpu.md` §7）。不带这组变量跑出的参考表跟 RTL 比当然有差；`add.bin` 不带变量时首个分歧正是第 3 节记录的 commit #61 附近，带上变量 307 条提交逐拍相同。
+- 带这组变量的模型周期（`tm_cycles.sh`）作参考：`fm_gate.sh` **77/77 PASS、0 周期差**（合入 EXP-073 后的 `core_tb`，`SOC_FM=1`）。
+- 已改：`BpuSc.h` 这 11 个默认值改成 RTL 配置（`FE_BPU_S3` 本来就是 0），不设任何环境变量的模型与带变量的模型 77 个程序周期全同；`write_baseline.sh` / `run_gate_c.sh WRITE=` 重写 `baseline.csv`、`baseline_nopf.csv`、`baseline_c.csv`，门禁 62/62、68/68（相对 main 基线周期几何平均 −1.46% / −1.48%（关预取）/ −2.24%（C））。`rtl/scripts/first_diff.sh` 必须显式给 `TM`，并打印所用模型的版本。
+- `regen_refs.sh`（RTL `ref_cycles*.txt`）放到 trace-model 提交之后再跑，让表头记录正确的模型版本。
+- 第 4 节 A 项因此完成；D 项"删除 `FE_*` 开关"还没做（目前只是默认值对了）。
+
 ## 3. 44/77 周期分歧调试线索（第一优先级）
 
 截至交接时已确认的精准现场：
