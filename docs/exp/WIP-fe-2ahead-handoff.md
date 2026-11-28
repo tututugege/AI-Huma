@@ -30,8 +30,8 @@ git -C rtl checkout -B rtl/fe-2ahead
 ## 2. 本分支内容
 
 ### 2.1 实现内容
-- **Pure Single-Set Unified 2-Ahead BPU**（详见 `rtl/docs/modules/bpu.md`）：
-  - 单套预测器结构：`uFTB 256`（`64×4` 紧凑 FF）+ `1× Main FTB`（`u_ftb1`，2-Bank 1RW）+ `1× 2-Way 6-Table 2-Ahead ExBlockTage` + `1× 4-Table 2-Ahead ITT` + `RAS` + `self0` A0 复用 + `uFTB FastFill` + 训练 `T0→T1` 两拍提交 + 快速覆盖（RTL 参数 `BPU_FAST_OVR=1`，S2 `ovr` 2 个气泡）。
+- **Pure Single-Set Unified 3-block ahead BPU**（详见 `rtl/docs/modules/bpu.md`）：
+  - 单套预测器结构：`uFTB 256`（`64×4` 紧凑 FF）+ `1× Main FTB`（`u_ftb1`，2-Bank 1RW）+ `1× 2-Way 6-Table 3-block ahead ExBlockTage` + `1× 4-Table 3-block ahead ITT` + `RAS` + `self0` A0 复用 + `uFTB FastFill` + 训练 `T0→T1` 两拍提交 + 快速覆盖（RTL 参数 `BPU_FAST_OVR=1`，S2 `ovr` 2 个气泡）。
   - 删去第二套预测器及 `bpu_ftb_tage.sv`，一并消除了 `main` 中 `bpu_ftb_ex_tage.sv` 的 `u_base` `.INIT(8'h55)`。
 - **64 KiB（`256×4×64B`）Lo-32B/Hi-32B 2 级串联 VIPT ICache**（详见 `rtl/docs/modules/icache.md`）：
   - `F0 → F1` 两级流水：F0 用寄存 PC 查 ITLB 与按 `idx[0]` 分奇偶 2-Bank FF Tag/Valid 驱动严格单口 `ttg_sram_1rw #(DEPTH=1024, WIDTH=256)`（`16 × TEM5N28HPCPLVTA1024X32M4SWSO`），F1 锁存控制并切片送入 `inst_fifo`。
@@ -42,7 +42,7 @@ git -C rtl checkout -B rtl/fe-2ahead
 - **Lint & 环路**：`front_top` `verilator --lint-only -Wall`（不加 `-Wno-UNOPTFLAT`）**0 warning**；Yosys `$abcloop = 0`。
 - **`eda-07` Tier 1**（TSMC 28nm LVT + PrimeTime STA，`clk = 0.65 ns`、`unc = 0.05`、`io = 0.12`、真实 SRAM 宏，`PT_LINK_STATUS = 1`）：
   - `icache`（64K 2 级）：Total `490,495.9`（Macro `213,657.9` / Logic+FF `276,838.0`，`16` 颗 `1024×32` 宏），`WNS_total = -1.24 ns` / `WNS_r2r = -1.12 ns`（`pt_timing_reg2reg = -1.18 ns`、`arrival = 1.76 ns`），`Levels = 77`、`CPL = 1.82 ns`、`Fmax_T1 = 0.529 GHz`（reg2reg `0.546 GHz`）。
-  - `front_top`（64K 2 级 + 2-Ahead BPU）：Total `2,682,267.5`（**-38.7%** vs `main` `4,372,183.6`；**-32.2%** vs `fe-2ahead 32K` `3,955,776.8`），**`116` 宏**（vs `main` `436`），`WNS_total = -1.82 ns` / `WNS_r2r = -1.82 ns`、`Levels = 64`、`CPL = 2.30 ns`、`Fmax_T1 = 0.405 GHz`（`+33.2%` vs `main` `0.304 GHz`）。
+  - `front_top`（64K 2 级 + 3-block ahead BPU）：Total `2,682,267.5`（**-38.7%** vs `main` `4,372,183.6`；**-32.2%** vs `fe-2ahead 32K` `3,955,776.8`），**`116` 宏**（vs `main` `436`），`WNS_total = -1.82 ns` / `WNS_r2r = -1.82 ns`、`Levels = 64`、`CPL = 2.30 ns`、`Fmax_T1 = 0.405 GHz`（`+33.2%` vs `main` `0.304 GHz`）。
   - 第一关键路径已完全退出 `u_icache`，移至 BPU：`u_pred_path.u_bpu.u_arrays.u_ftb1.u_wrb.rd_key[8] -> bk_addr[9] -> u_pred_path.u_bpu.u_arrays.u_ftb1.u_mem.g_bk[0].u_sram.g_512x72.g_t[0].u_macro/A[0]`。
 - **门禁**：合并前 `fm_gate` **77/77 PASS（0 周期差）**。
 
@@ -113,6 +113,15 @@ Linux s04 / s12 两个窗口 RTL 与模型的指纹都和 A+B 版本逐行相同
 - 没合的：uFTB 与主 FTB 的逐槽清除循环（数据结构不同）；`bpu_spec::arch_push_vec` 与 `bpu_hist_vec` 的综合写法（会动已做形式证明的写法，需重新证明）。
 验证：`lint_chip` / `lint_soc` 0；`fm_gate` 77/77、0 周期差；`soc_gate` 11/11；单元测试 isu_iq_select、ren_elim_sel、ren_free_list、wb_gate、fp_decode、div_check 通过；
 重构的函数 / 模块都做了新旧随机对比（各 1M 级向量，0 差异），对比用的旧副本在 scratchpad，没入库（`tests/ren_free_list` 除外）。
+
+## 3.6 RTL 冗余清理 E：改名（2026-11-29，只改名字）
+
+- 前端：`ptab_*` → FTQ S2 / 预译码视图的名字（`bpu_s2_wr_req`、`bpu_s2_base_pc`、`pd_pc`、`pd_next_pc`）；`fa_*` → `ifu_*` / `s0_*`；
+  表示同页跨行的 "pair" → `straddle`（`is_straddle`、`b_miss_*`）；`PREDECODE_DIRECT_JUMP_NO_JAL` → `PREDECODE_BRANCH`（RTL 与模型）；`core_front2back` 输出改成 `front2ftq_*`。
+- 后端 / 存储：`rob_core_cpt` → `rob_core`（文件 `git mv`）；PTW 状态 `PW_L1/L2_*` → `PW_FIRST/NEXT_*`；LSU `ldrb_w/strb_w` → `ld_rbusy_w/st_rbusy_w`、
+  `*_r` 线 → `*_st`、`dead_r` → `kill_cur`；`peripheral_req_mmio_fun3` → `_func3`；生成器留下的重复词 `rob_commit_commit_*`、`*_req_req_*`、`*_resp_resp_*`、
+  `lsu2exe_*wb_req_uop_*` 去掉重复；模型配置拼写 `LSU_PEPLAY_WAIT_CYCLES` → `LSU_REPLAY_WAIT_CYCLES`；组合信号 `bb_oh_q`、`uop_q` 去掉 `_q`。测试台、`.vlt`、字段表同步改。
+验证：`lint_chip` / `lint_soc` 0；`fm_gate` 77/77、0 周期差；`soc_gate` 11/11；单元测试通过；模型 77 个参考程序周期全同、门禁 62/62、68/68、调度检查不变。
 
 ## 3.4 Linux 窗口对不上（fe-2ahead 原有问题；2026-11-29 找到并修在模型侧）
 
