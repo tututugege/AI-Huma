@@ -35,6 +35,8 @@
 
 | 事项 | 为什么 | 做完的标准 |
 |---|---|---|
+| **BPU 训练更新路径太长（T1 一拍串了三段）** | 本地 yosys + ASAP7 RVT TT 时序优先映射（SRAM 黑盒、无线负载，2026-11-29）：`bpu` 最差组合路径 2,146 ps / 57 级，起点 `u_ftb1.u_wrb.rd_key`，终点 `u_ah_ex_tage` 的 bank 写数据。同一拍里依次做：主 FTB 写旁路查找（8 项优先级链，命中后又多比一次标签）→ `ftb_upsert_branch` 算槽号 `slot_idx` / `slot_ctr` → 按槽号选 TAGE 元数据、6 表写旁路查找、provider / 分配决策 → 按 `{upd_sl, way}` 移位拼 128 位写数据；`tbl_wr_mask` 还回到 `bpu_ftb_arrays` 的读写仲裁。根子是 TAGE 计数器按 FTB 槽位存，必须等 FTB 合并出槽号 | ① 周期不变的修整：写旁路查找改并行 + 独热选择、删多余的标签比较、槽号移位改独热选择、写使能与读仲裁解耦，重量 `bpu`；② 模型里试把训练拆成 T1（FTB 合并）/ T2（TAGE、ITT 更新，背靠背靠写旁路前递），看 SPEC 影响，可接受再改 RTL；③ 长期：TAGE 不依赖 FTB 槽位（用预测时元数据里的槽号，或按块内偏移组织） |
+| **2-Ahead 的覆盖与 uFTB 容量** | 模型临时计数（2026-11-29，Linux 冷启动窗口）：17–35% 的块在 S0 拿不到 2-Ahead 读数（重定向后两块），每块 S2 覆盖率最高 14%，其中 82–96% 发生在 S0 uFTB 未命中时；uFTB 256 → 1024 / 4096 项，s04 周期 −2.4% / −3.8%，其他窗口约 0，dhrystone 反而 +0.85%（原因未查）。现有 PMU 的 `FEO_LOSS_OVR_*` 恒为 0，看不到这部分代价 | 把"S0 是否有 2-Ahead 读数、按原因分类的覆盖、`self0` 使用"做成 PMU 事件；在 SPEC 386 点（带预热）上量 uFTB 容量和"重定向后也有读数"的理想情况；收益够再在 1-Ahead SRAM 快表和 S1 级中等表（覆盖只付 1 拍）之间选；顺带量 `self0` 与 2-Ahead 表项同组争 2 路的冲突 |
 | **DCache S1/S2 随 `rob_ptr` 冲刷并移除 LDQ `epoch`** | 当前靠 per-port `epoch` 过滤在飞 DCache 陈旧响应（已在 `lp_core.sv`/`lp_ldq.sv` 补齐），后续若扩大 LDQ/重发深度需担心 `epoch` 位宽回绕 | DCache S1/S2 流水级携带 9-bit `rob_ptr` 并在 `flush_br`/`flush_all` 时直接作废年轻查询，移除 LDQ `epoch` 字段与比较逻辑，通过全量门禁与 SPEC06 回归 |
 | **访存违例改为从违例 load 本身冲刷重取** | 当前违例 load 在 LSU 重执行后第二次写回（占 PRF 写口且增加 `lp_wb`/`MsData.h` `early_clean` 复杂度） | 违例 load 随冲刷从自身 PC 重取，第二次写回不占 PRF 写口；删除 `MsData.h` `early_clean` 补丁；SPEC06 量化净收益，模型与 RTL 同步对齐 |
 | **香山式独立 SBuffer** | EXP-024 的 STQ 内分组 write buffer 仍占着 STQ 项等响应 | 独立 64B 整行+字节掩码 SBuffer，提交即释放 STQ、按阈值排空、load 查 STQ > SBuffer > DCache；全量 SPEC06 量化收益后再做 RTL |
