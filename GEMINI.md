@@ -27,7 +27,7 @@ AI-Huma 是一个乱序 RISC-V（`rv64gc` + `Sv39`）CPU 设计项目，由总�
 ## 3. 配置、开关与文档铁律
 
 - **默认就对（`WORKFLOW.md` §3.3）**：`trace-model` 默认配置必须等于 RTL 配置；不靠记忆环境变量来对齐周期；修改参考数据的唯一入口为 `scripts/write_baseline.sh`（模型）和 `scripts/regen_refs.sh`（RTL）。
-- **采纳即删旧开关（`WORKFLOW.md` §7.6）**：优化合入 `main` 时，同批删除旧配置、旧开关和死分支；实验开关只允许留在 `exp/` 分支。
+- **采纳即删旧开关（`WORKFLOW.md` 第 6 节第 5 步）**：优化合入 `main` 时，同批删除旧配置、旧开关和死分支；实验开关只允许留在 `exp/` 分支。
 - **参数唯一来源**：核参数只改 `trace-model/include/config.h`，RTL 的 `ttg_cfg_pkg.sv` 必须由 `make cfg` 生成，禁止手写。
 - **RTL 文档先行（`WORKFLOW.md` §7）**：改 RTL 前先更新 `rtl/docs/modules/<模块>.md`，提交前逐项核对 §7.3 清单。
 - **每类信息只记在一处（`GUIDE.md` §3）**：
