@@ -25,11 +25,11 @@
 
 | harness | 作用 | 位置 / 命令 |
 |---|---|---|
-| gate | 62 个基础测试（`results/baseline/baseline.csv`）及 68 个 C 扩展测试（`results/baseline/baseline_c.csv`；当前默认 `RVC=1`），周期与基线一致 | `scripts/run_gate.sh build/simulator results/gate`、`scripts/run_gate_c.sh build/simulator results/gate_c` |
+| gate | 62 个基础测试（`results/baseline/baseline.csv`）、同一批测试关掉 L1D 预取（`results/baseline/baseline_nopf.csv`）及 68 个 C 扩展测试（`results/baseline/baseline_c.csv`；当前默认 `RVC=1`），周期与基线一致 | `scripts/run_gate.sh build/simulator results/gate`、`PF_ENABLE=0 BASELINE=results/baseline/baseline_nopf.csv scripts/run_gate.sh build/simulator results/gate_nopf`、`scripts/run_gate_c.sh build/simulator results/gate_c` |
 | 大程序 | dhrystone 64 次、coremark 2 次迭代、memory-stress；标准周期见 `trace-model/docs/PROJECT.md` | dhrystone/coremark 在 `rtl/programs/big`，其余在 `trace-model/build/tests` |
 | Linux | rv64gc 镜像（本机 `~/rv64spec/linux_j.bin`，集群 `/nfs_global/S/houruyao/linux_ckpt_rv64gc/linux_j.bin`），从复位启动到 `rv64 login:` | `scripts/linux_check.sh <模拟器> ~/rv64spec/linux_j.bin`；合入 main 前必跑 |
 | small-LLC 检查 | 默认 4 MiB LLC 在小测试里不会换出，用 64 KiB LLC 检查 DDR 写回路径 | `scripts/llc_small_check.sh` |
-| 不变量检查 | 实验特性自带的每周期检查（如 `ME_CHECK=1`、`comb_graph.py --check`） | 环境变量或 `scripts/comb/comb_graph.py --check`（全部环境变量见 [../trace-model/docs/ENV_VARS.md](../trace-model/docs/ENV_VARS.md)） |
+| 不变量检查 | 调度与模块声明一致；实验特性自带的每周期检查 | `scripts/comb/comb_graph.py --check`（全部环境变量见 [../trace-model/docs/ENV_VARS.md](../trace-model/docs/ENV_VARS.md)） |
 
 ### 3.2 rtl（双测试台分工：`core_tb` vs `soc_tb`）
 
@@ -39,8 +39,9 @@
 
 | harness | 作用 |
 |---|---|
-| lint | `scripts/lint.sh`（按目录、规范 + `-Wall`）、`scripts/lint_chip.sh`（`soc_top` 为顶）和 `scripts/lint_soc.sh`（`chip_top` 为顶）都要 0 警告；改参数前用 `CFG=<配置包> scripts/lint_chip.sh` 预查写死的位宽（在 `iprc-jump` 上须先 `export PATH="$HOME/rv64spec/verilator_src/bin:$PATH"` 切到 Verilator 5.052） |
+| lint | `scripts/lint.sh`（按目录、规范 + `-Wall`）、`scripts/lint_chip.sh`（`soc_top` 为顶）和 `scripts/lint_soc.sh`（`chip_top` 为顶）都要 0 警告；改参数前用 `CFG=<配置包> scripts/lint_chip.sh` 预查写死的位宽（在 `iprc-jump` 上须先 `export PATH="$HOME/rv64spec/verilator_src/bin:$PATH"` 切到 Verilator 5.052；Mac 上 Homebrew 版已是 5.052）。2026-11-28 起所有 lint 脚本和测试台构建都不再带 `-Wno-UNOPTFLAT` |
 | 逐条对比门禁（`core_tb`） | `scripts/fm_gate.sh <core_tb> <outdir>`：`ref_cycles.txt` 里全部程序（当前 77 个）在 `core_tb` 上逐条对比 function-model，检查 SVA/断言报错与周期差；支持构建期开关 `SOC_ASSERT=1` / `SOC_SVA=1` / `SOC_XINIT_UNIQUE=1` / `SOC_COV=1\|all`（默认全关）及运行期 `SOC_TB_FM_STRICT=1`（MMIO/跨字 store + 18 架构 CSR + 特权级） |
+| 随机上电门禁（`core_tb`） | SRAM 封装（`ttg_sram_1rw` / `ttg_sram_1r1w`）没有 `initial` 初值，复位期间由 `ttg_rst_sweep` 展宽 `SRAM_SWEEP_CYCLES`（4100）拍、逐地址写 `INIT_VAL`，`soc_top` 输出 `init_done`，`core_tb` 从 `init_done` 起计周期（`rtl/docs/modules/common.md` 4.1 节）。检查设计不依赖上电值：`SOC_XINIT_UNIQUE=1 CORE_VOPT=-DSYNTHESIS SOC_FM=1 CORE_OUT=<绝对路径> bash tb/core/build.sh`，再 `SOC_TB_RAND_INIT=<种子> scripts/fm_gate.sh`，要求全部通过、周期与 `ref_cycles.txt` 0 处不同；`ifdef SYNTHESIS` 两套写法的形式等价见 `rtl/docs/06-equivalence-policy.md` 第 4 节 |
 | 全片 SoC 回归门禁（`soc_tb`） | `scripts/soc_gate.sh`（可选 `--linux`）：先清旧日志，串行执行 `lint_soc.sh` + `tb/axi_unit`（`--assert` 5 项协议与随机压测）+ `soc_tb`（`DDR_DATA_W=64` 5 项定向裸机测试：`soc_smoke`/`soc_uart_fifo`/`soc_plic_ext`/`soc_reset_boot`/`soc_boot_park` + `DDR_DATA_W=128` 冒烟），0 AXI4/SVA 错误 |
 | 官方 ISA 合规（`core_tb`） | `scripts/riscv_tests_gate.sh`：RV64 官方 `riscv-tests`（`ui`/`um`/`ua`/`uf`/`ud`/`uc`/`uzba`/`uzbb`/`uzbc`/`uzbs`，跳过不支持的非对齐 `rv64ui-ma_data`，当前 152/152 PASS） |
 | 随机 Fuzzer（`core_tb`） | `tools/fuzz/fuzz_run.py`（支持 `--tb` 对拍 RTL 与 `--spike-fm` 对拍 Spike）+ `minimize.py` 自动二分缩减失败用例 |
@@ -117,7 +118,7 @@
 3. **rtl 跟着 trace-model 的默认值走**：`make cfg` 不带 `-D`，生成的 `ttg_cfg_pkg.sv` 必须与实验时用的配置包逐字节相同；`scripts/ref_cycles.txt` 换成新周期，并与 trace-model 的 `baseline.csv` 交叉核对。写死的位宽、维度改成从配置推出，和改参数分开提交。
 4. **在提交后的代码上复验**（不能拿实验时的结果代替；**改了模型时序的任何改动，合入前都要跑一次 Linux 启动**，`trace-model/scripts/linux_check.sh <模拟器> <镜像>`：小程序周期对比抓不到 wrong-path 一类的时序回归）：
    - trace-model：gate 全部通过（默认 `RVC=1`：`results/baseline/baseline.csv` 62/62、`baseline_c.csv` 68/68，周期等于基线），大程序，Linux 从复位启动到 `rv64 login:`；
-   - rtl：`lint.sh`、`lint_chip.sh` 0 警告；`fm_gate.sh` 全部通过（以 `ref_cycles.txt` 个数为准），周期与默认配置的 trace-model 逐个相等；关键改动加跑 `SOC_SVA=1 SOC_XINIT_UNIQUE=1` + `SOC_TB_FM_STRICT=1`、`riscv_tests_gate.sh`（152/152）与 `tools/fuzz/` 冒烟；Linux（rv64）先跑 `linux_segments_cmp.sh`（26 窗 PT/UP 一致、逐条检查 0 不一致），合入前确认 `linux_gate.sh`；新特性对应的短 gate 程序已补且通过；
+   - rtl：`lint.sh`、`lint_chip.sh` 0 警告；`fm_gate.sh` 全部通过（以 `ref_cycles.txt` 个数为准），周期与默认配置的 trace-model 逐个相等；关键改动加跑 `SOC_SVA=1 SOC_XINIT_UNIQUE=1` + `SOC_TB_FM_STRICT=1`、随机上电门禁（3.2 节）、`riscv_tests_gate.sh`（152/152）与 `tools/fuzz/` 冒烟；Linux（rv64）先跑 `linux_segments_cmp.sh`（26 窗 PT/UP 一致、逐条检查 0 不一致），合入前确认 `linux_gate.sh`；新特性对应的短 gate 程序已补且通过；
    - 动到位宽相关代码时再验 `XLEN=64`（第 2 节“位宽”）；
    - 原配置参数下的回归：改动若声称“原配置下不变”，用原配置包再跑一遍门禁确认周期逐个相同。
 5. **性能和面积**：固定负载（第 5.2 节）+ 集群 SPEC06 INT（`jobs95.txt` 386 点，见 [SERVER.md](SERVER.md)）；受影响模块的 Yosys / DC 28nm 综合前后对比。
@@ -130,7 +131,7 @@
 
 文档和代码一样会过时（已合入的工作还写着“未合入”、已删的开关还在文档里、命令早已跑不通），所以整理文档是合入流程的一部分，不是事后补。
 
-- **(a) 每次合入 main，同一个提交里**检查并更新：总仓库 `README.md`、`MAIN_RECORDS.md`、`EXPLORATION.md`（对应实验的状态和索引行）、`TODO.md`（做完的删掉、新发现的补上）、`LOG.md`，以及受影响模块的文档（子仓库 README、`docs/`、rtl `docs/modules/`、`ENV_VARS.md`）里的过时说法。
+- **(a) 每次合入 main，同一个提交里**检查并更新：总仓库 `README.md`、`GEMINI.md`、`.agents/skills/*/SKILL.md`（命令和数字）、`MAIN_RECORDS.md`、`EXPLORATION.md`（对应实验的状态和索引行）、`TODO.md`（做完的删掉、新发现的补上）、`LOG.md`，以及受影响模块的文档（子仓库 README、`docs/`、rtl `docs/modules/`、`ENV_VARS.md`）里的过时说法。
 - **(b) 定期全面审查四个仓库（总仓库、function-model、trace-model、rtl）的全部文档**：每月一次，另外在大改动之后（例如新的 XLEN / ISA 一步）加做一次。清单：
   1. 过时的分支、状态词（“未合入”“未提交”“待合入”“未推送”）；
   2. 已删除的宏、开关、环境变量（对照 `include/config.h` 和 `trace-model/docs/ENV_VARS.md`）；
@@ -182,7 +183,7 @@
 
 ### 7.5 综合与仿真的机器负载
 
-Yosys / Synopsys DC 综合统一在 `eda-04` ~ `eda-10` 集群节点执行（本机未装 Yosys）。同一节点上综合与整核 Verilator 编译/仿真不要同时跑（防止 OOM）；综合一次最多 2 个并行，大模块（`lsu`、`bpu`、`front_top`、`back_top`、整芯片）一次 1 个。
+Yosys / Synopsys DC 综合统一在 `eda-04` ~ `eda-10` 集群节点执行（`iprc-jump` 未装 Yosys；Mac 本机装有 Yosys + yosys-slang，PrimeTime / DC 只在 `eda`）。同一节点上综合与整核 Verilator 编译/仿真不要同时跑（防止 OOM）；综合一次最多 2 个并行，大模块（`lsu`、`bpu`、`front_top`、`back_top`、整芯片）一次 1 个。
 
 ### 7.6 采纳优化就删旧开关（不留旧配置）
 

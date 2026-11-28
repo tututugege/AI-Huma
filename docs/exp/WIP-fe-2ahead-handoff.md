@@ -1,37 +1,37 @@
-# WIP 交接记录：`fe-2ahead` + 流程/告警/SRAM 清理（2026-11-28）
+# WIP 交接记录：`fe-2ahead` + 流程/告警/SRAM 清理（2026-11-28 更新）
 
-> **状态**：工作进行中（WIP checkpoint），已合并最新 `main`（`d7100bd` / `EXP-073`）并推送至独立分支（未改动任何仓库 `main`），用于跨机器无缝接续后续调试、清理与验证。
+> **状态**：进行中。各仓库都在独立分支上（`main` 未动），基于 `main` `d7100bd`（EXP-073）。A、B、C 第 1 部分、D 已做完并在本地提交；**第 1 节列出的较新 commit 还没有推送**（远端分支停在交接 checkpoint：总仓库 `0715c69`、trace-model `3a84d70`、rtl `4608ddf`）。剩余工作见第 3 节。
 
 ---
 
 ## 1. 仓库、分支与 Commit 索引
 
-| 仓库 | 远端 | 分支 | Commit SHA | 基线（已合入） | 说明 |
-|---|---|---|---|---|---|
-| 总仓库 `AI-Huma` | `git@github.com:tututugege/AI-Huma.git` | **`exp/fe-2ahead`** | 本交接提交所在 commit | `main` `d7100bd`（EXP-073） | 绑定子模块指针 + 本交接文档（`main` 未动） |
-| `trace-model` | `git@github.com:tututugege/AI-Huma-trace.git` | **`exp/fe-2ahead`** | `3a84d70fda076457e344ac968043a25f317eb569` | `main` `c988e43`（EXP-073） | Pure Single-Set 2-Ahead BPU + 64K 2 级 ICache 模型 |
-| `rtl` | `git@github.com:tututugege/AI-Huma-rtl.git` | **`rtl/fe-2ahead`** | `4608ddf53a5281447e95c62a63961e4a46792257` | `main` `b753928`（EXP-073） | Pure Single-Set 2-Ahead BPU + 64K 2 级 VIPT ICache + 文档更新 |
-| `function-model` | — | `exp/verify-spec386` / `main` | `c2dce72` | 未动 | — |
+| 仓库 | 远端 | 分支 | 本地最新 commit | 基线（已合入） |
+|---|---|---|---|---|
+| 总仓库 `AI-Huma` | `git@github.com:tututugege/AI-Huma.git` | **`exp/fe-2ahead`** | `db260f4` | `main` `d7100bd`（EXP-073） |
+| `trace-model` | `git@github.com:tututugege/AI-Huma-trace.git` | **`exp/fe-2ahead`** | `bfb47f6` | `main` `c988e43`（EXP-073） |
+| `rtl` | `git@github.com:tututugege/AI-Huma-rtl.git` | **`rtl/fe-2ahead`** | `5e5d40f` | `main` `b753928`（EXP-073） |
+| `function-model` | — | 未动 | `c2dce72` | — |
 
-### 在新机器/新工作区检出命令
+### 在新机器/新工作区检出
 
 ```bash
 git clone git@github.com:tututugege/AI-Huma.git -b exp/fe-2ahead
 cd AI-Huma
-git submodule update --init --recursive
-git -C trace-model checkout -B exp/fe-2ahead 3a84d70fda076457e344ac968043a25f317eb569
-git -C rtl checkout -B rtl/fe-2ahead 4608ddf53a5281447e95c62a63961e4a46792257
+git submodule update --init --recursive   # 按总仓库记录的子模块指针检出
+git -C trace-model checkout -B exp/fe-2ahead
+git -C rtl checkout -B rtl/fe-2ahead
 ```
 
-（若本机已有 `AI-Huma`，也可直接在各仓库 `git fetch origin` 后用 `git worktree add` 检出对应分支。）
+（指针以总仓库 commit 为准；上面的 commit 推送之后才能在别的机器上取到。）
 
 ---
 
-## 2. 当前代码内容与实测状态
+## 2. 本分支内容
 
-### 2.1 本分支实现内容
+### 2.1 实现内容
 - **Pure Single-Set Unified 2-Ahead BPU**（详见 `rtl/docs/modules/bpu.md`）：
-  - 单套预测器结构：`uFTB 256`（`64×4` 紧凑 FF）+ `1× Main FTB`（`u_ftb1`，2-Bank 1RW）+ `1× 2-Way 6-Table 2-Ahead ExBlockTage` + `1× 4-Table 2-Ahead ITT` + `RAS` + `self0` A0 复用 + `uFTB FastFill` + `FE_TRAIN_LAT=1`（`T0→T1`）+ `BPU_FAST_OVR=1`。
+  - 单套预测器结构：`uFTB 256`（`64×4` 紧凑 FF）+ `1× Main FTB`（`u_ftb1`，2-Bank 1RW）+ `1× 2-Way 6-Table 2-Ahead ExBlockTage` + `1× 4-Table 2-Ahead ITT` + `RAS` + `self0` A0 复用 + `uFTB FastFill` + 训练 `T0→T1` 两拍提交 + 快速覆盖（RTL 参数 `BPU_FAST_OVR=1`，S2 `ovr` 2 个气泡）。
   - 删去第二套预测器及 `bpu_ftb_tage.sv`，一并消除了 `main` 中 `bpu_ftb_ex_tage.sv` 的 `u_base` `.INIT(8'h55)`。
 - **64 KiB（`256×4×64B`）Lo-32B/Hi-32B 2 级串联 VIPT ICache**（详见 `rtl/docs/modules/icache.md`）：
   - `F0 → F1` 两级流水：F0 用寄存 PC 查 ITLB 与按 `idx[0]` 分奇偶 2-Bank FF Tag/Valid 驱动严格单口 `ttg_sram_1rw #(DEPTH=1024, WIDTH=256)`（`16 × TEM5N28HPCPLVTA1024X32M4SWSO`），F1 锁存控制并切片送入 `inst_fifo`。
@@ -46,68 +46,42 @@ git -C rtl checkout -B rtl/fe-2ahead 4608ddf53a5281447e95c62a63961e4a46792257
   - 第一关键路径已完全退出 `u_icache`，移至 BPU：`u_pred_path.u_bpu.u_arrays.u_ftb1.u_wrb.rd_key[8] -> bk_addr[9] -> u_pred_path.u_bpu.u_arrays.u_ftb1.u_mem.g_bk[0].u_sram.g_512x72.g_t[0].u_macro/A[0]`。
 - **门禁**：合并前 `fm_gate` **77/77 PASS（0 周期差）**。
 
-### 2.3 合并 `main`（EXP-073）后复验现状
-- **通过项**：
-  - `trace-model`：`make -j16` 成功；`tm_cycles.sh` 77/77 行 `0 FAIL`；77 程序模型周期相对 `main` `ref_cycles.txt` 几何平均 `+0.27%`（`coremark` `280,555 → 282,510`、`dhrystone` `102,117 → 102,150`）。SPEC06 386 尚未运行。
-  - `rtl`：`gen_cfg.sh` `180` 常量（仅 ICache 3 项差异）；`svlint.py` 0 错；`lint.sh rtl/frontend/bpu`（19 files）、`lint.sh rtl/frontend/front_top`（3 files）、`lint_chip.sh` 均 0 告警/错；`front_top` 不加 `-Wno-UNOPTFLAT` `-Wall` 0 告警；`core_tb`（`SOC_FM=1`）构建与运行通过。
-- **待定位的回退项**：
-  - **`fm_gate` 77/77 功能全部 PASS（0 FM diff），但 `cycles different from ref_cycles.txt: 44`**。
+---
+
+## 3. 各项状态
+
+| 项 | 内容 | 状态 | commit | 验证 |
+|---|---|---|---|---|
+| A | 合并 EXP-073 后 `fm_gate` 有 44/77 周期差 | **完成**：不是 RTL 回退，是参考表用了旧的模型配置（模型 `FE_*` 默认值是旧配置，RTL 配置要设一组环境变量）。模型默认值改成 RTL 配置，重写 `baseline.csv` / `baseline_nopf.csv` / `baseline_c.csv` 和 RTL `ref_cycles*.txt`；`rtl/scripts/first_diff.sh` 必须显式给 `TM` 并打印模型版本 | tm `98f0bdf`，rtl `a8ceec2`，总仓库 `7872d68` | `fm_gate.sh` 77/77、0 周期差；模型门禁 62/62、62/62（关预取）、68/68 |
+| D | 删掉模型的 20 个 `FE_*` 运行时开关和它们的死分支，更新 `trace-model/docs/ENV_VARS.md`；rtl 文档去掉 `FE_TRAIN_LAT` / `FE_ICACHE_PIPE` 等名字 | **完成** | tm `bfb47f6`，rtl `a727ea5`，总仓库 `8198bf9` | 77 个 RTL 门禁程序和 62 + 68 门禁周期与删除前逐个相同 |
+| B | SRAM 不再依赖上电值：`ttg_sram_1rw` / `ttg_sram_1r1w` 去掉 `initial`，复位期间逐地址写 `INIT_VAL`（`ttg_rst_sweep` 展宽 `SRAM_SWEEP_CYCLES`=4100 拍，`soc_top` 输出 `init_done`，`core_tb` 从 `init_done` 起计周期）；`SOC_TB_RAND_INIT=<种子>` 随机上电；`tb/soc/build.sh` 在 macOS 上不用 `--start-group` | **完成** | rtl `73761fa` + `006af72`，总仓库 `c3bf34f` | `fm_gate.sh` 77/77、0 周期差：默认构建；`CORE_VOPT=-DSYNTHESIS SOC_XINIT_UNIQUE=1` + `SOC_TB_RAND_INIT=7 / 11 / 12345`；`SOC_SVA=1` + `SOC_TB_FM_STRICT=1`。`soc_gate.sh` 11/11（Mac）。`ifdef SYNTHESIS` 两套写法的形式等价已做，记在 `rtl/docs/06-equivalence-policy.md` 第 4 节 |
+| C 第 1 部分 | 去掉整核的 Verilator `UNOPTFLAT`（`ren_elim_sel`、`isu_iq_store`、`isu_iq_select` 的信号粒度假环），lint 脚本和测试台构建去掉 `-Wno-UNOPTFLAT`；`lint.sh` 现在完整检查 `axi_subsys` | **完成** | rtl `5e5d40f`，总仓库 `db260f4` | `lint_chip.sh` / `lint_soc.sh` 0 告警；`fm_gate.sh` 77/77、0 周期差；`tests/ren_elim_sel/run.sh` 200 万组随机向量、`tests/isu_iq_select/run.sh` 新旧版本 20 万组，各自的故意改错版本都能抓到 |
+| C 第 2 部分 | 全量 `lint.sh` 通过：目前有 219 条早已存在的 svlint 问题（S3 148、S6 24、S10 22、S8 9、S7 8、S12 7、S5 1） | **未做** | — | — |
+| E | 文档与流程：`docs/WORKFLOW.md` 的时序开发流程（统一 SDC、分级与合入门槛）、`docs/TIMING.md` 时序计分板、综合深度口径 | **未做**，等负责人决定 | — | — |
+| 集群 | `eda` 上：SPEC06 386 点（`PMU=1`，核实 IPC 损益）、8 线程 `core_tb` Linux 26 窗、`soc_gate.sh --linux`、统一 SDC（`clk=0.65 ns`、真实 SRAM、`unc=0.05`、`io=0.12`）下 `front_top` / `back_top` / `mem_top` 的 Tier 1 与 Tier 2a/3 对比 | **未做** | — | — |
+
+合入 `main` 前写 `docs/exp/EXP-074-*.md`，把本文结论搬过去，然后删掉本文。
 
 ---
 
-## 2.4 接手结论（2026-11-28，Mac 本机实测）
+## 3.1 全仓文档审查（2026-11-28）
 
-- **44/77 不是 RTL 回退，是参考表的配置错了**。模型 `front-end/BPU/BpuSc.h` 里 `FE_*` 开关的默认值是旧配置（全 0），RTL 配置要 12 个环境变量（`rtl/docs/modules/bpu.md` §7）。不带这组变量跑出的参考表跟 RTL 比当然有差；`add.bin` 不带变量时首个分歧正是第 3 节记录的 commit #61 附近，带上变量 307 条提交逐拍相同。
-- 带这组变量的模型周期（`tm_cycles.sh`）作参考：`fm_gate.sh` **77/77 PASS、0 周期差**（合入 EXP-073 后的 `core_tb`，`SOC_FM=1`）。
-- 已改：`BpuSc.h` 这 11 个默认值改成 RTL 配置（`FE_BPU_S3` 本来就是 0），不设任何环境变量的模型与带变量的模型 77 个程序周期全同；`write_baseline.sh` / `run_gate_c.sh WRITE=` 重写 `baseline.csv`、`baseline_nopf.csv`、`baseline_c.csv`，门禁 62/62、68/68（相对 main 基线周期几何平均 −1.46% / −1.48%（关预取）/ −2.24%（C））。`rtl/scripts/first_diff.sh` 必须显式给 `TM`，并打印所用模型的版本。
-- `regen_refs.sh`（RTL `ref_cycles*.txt`）放到 trace-model 提交之后再跑，让表头记录正确的模型版本。
-- 第 4 节 A 项因此完成；D 项"删除 `FE_*` 开关"还没做（目前只是默认值对了）。
+四个仓库的现行文档逐条对照代码核对一遍（历史记录 LOG / MAIN_RECORDS / EXPLORATION / EXP-* / archive 不改）：
+- 改过的：总仓 README / GEMINI / WORKFLOW / GUIDE / SERVER / TODO / PMU / skills；trace-model README / PROJECT（微架构一节整体按现行代码重写）/ ENV_VARS（按 `getenv` 重列，三类）/ STYLE / SCHEDULING；
+  rtl README、docs/00–09、scripts / sva / tools / fuzz / programs 的 README（新增 tools/README.md），36 份模块文档里 35 份（front_ctrl、front_fifos、front_top、ftq_ibuf、idu、dcache_pf 正文按现行 RTL 重写；bpu、chip_top、soc_axi、soc_periph 补齐模板各节）；`docs/05-module-tracker.md` 重新生成。
+- 顺带删掉的代码残留（周期不变：模型 77 个 ref_cycles 程序、62 + 68 门禁全同；`core_tb` 0 UNOPTFLAT，`fm_gate` 77/77、0 周期差；`lint_chip` 0）：
+  trace-model `config.h` 的 `CFG_ROB_COMPACT` 和前端 BFAST 宏，`gen_cfg_pkg.py` 的 前端 redirect 快速路径常量（`ttg_cfg_pkg` 少 3 个没人用的常量）；
+  rtl 从未例化的 `predecode.sv`、`sequential_next_pc.sv`；trace-model 依赖已删开关的 `check_run.sh`（TB_CHECK）、`stream_cmp.sh`（TB_PCTRACE）、`run_pair_c.sh`（已删的 2-taken 开关）；
+  `tools/toplint.sh` 里最后一处关 UNOPTFLAT 的参数；`env.sh` 失效的 `extra/` 映射；`build_soc_vcd.sh` 无效的 `-DTTG_EBREAK_TRAP`；几处过时的 RTL 注释。
+- `scripts/doc_lint.py` 扩大了范围（README / GEMINI / skills）并加了已删名字的检查。
+- 还没处理、留给后续：
+  - 模块文档的深度数字（front-matter `depth:` 与第 6 节）大多是旧口径、旧结构的测量值，这次没有重测，只标了日期；口径要先定（流程优化一步）。
+  - `run_tier1_yosys_pt.sh` / `run_tier2_dc_fast.sh` 还传 `-DSRAM_BLACKBOX`，但 RTL 里已经没有这个宏（SRAM 宏走 `SYNTH_TSMC28_SRAM`），`_bb` 档可能实际没有黑盒化，要查。
+  - 09 综合报告的数字都早于 SRAM 复位扫描（每个 SRAM 多一个计数器和写选择），没有重新综合。
+  - 用了一种取值的 RTL 常量还在：`LSU_MEMSPEC`、`MOVE_ELIM`（RTL 里有两种写法）、`MAX_BR_*` / `BR_TAG_WIDTH` / `BR_MASK_WIDTH`（模型和平台头文件在用）、`CSR_NUM`；`gen_cfg_pkg.py` 的前端 FIFO 正则还认旧名字；`idu_decoder.sv` 头注释、`front_head_fix.sv` 的 `ptab_*` 端口名。
+  - `pmu_tb` 的 `NUM_EV = 52` 与 `PMU_NUM_EV = 66` 不一致（08 D-2）。
+  - `lint.sh` 全仓 219 条 svlint 历史问题（C 第二部分）。
 
-## 3. 44/77 周期分歧调试线索（第一优先级）
+## 4. 已作废的调试线索（备忘）
 
-截至交接时已确认的精准现场：
-
-1. **`first_diff.sh add.bin`**（显式传分支模型 `trace-model/build/simulator` 不可混用，已用 `trace-model-fe-2ahead` 复核）：
-   - 首个周期分歧发生在 commit #62（`tm cyc=1783` vs `rtl cyc=1782` @ `pc=80000078`）：循环第 2 次迭代时 `beq@0x60` 重定向一致，随后 **`beq@0x78` 在 RTL 中被预测跳转（0 空泡），而模型仍预测不跳（~11–12 拍误预测空泡）**；合并前模型与 RTL 在此处均为误预测。
-2. **`align_check.sh add.bin`**（`DRILL=1 BIN=16 MAXCYC=3000`）：
-   - **`UP` 流**：从一开始 `cyc` 即差 1 拍（正常常量偏移：`UP cyc=1634` vs `1635` @ `pc=80000060`，`1650/1651` @ `pc=80000078`，`1667/1668` @ `pc=80000090` `idx=0080000084 tag=00000006`）。
-   - **`PT` 流首个分叉（cycles 1664..1679，`bin 104`）**：
-     - **`cyc=1678 base=80000084`**：TM 输出 `next=800000a4 dir=0000`；**RTL 输出 `next=8000009c dir=0040`**（随后 `cyc=1679 base=8000009c next=800000bc dir=0000`）。
-     - 同样发生在 `cyc=1694 base=80000084`（RTL 命中 `next=8000009c dir=0040`）。
-3. **已排除**：`main` `c988e43` 对 `BpuFtb.h::update_tab` 的改动（实测回退该处后 TM 周期不变）。
-4. **排查方向**：对照 `cyc 1630..1680` 的 RTL BPU 波形（`build_soc_vcd.sh`）与模型调试打印，查清 EXP-073 提交/重定向时序改动（如 `core_top`/`back_top`/`ftq` 对 BPU 更新或 S0/S1/S2 修复/FastFill 的时机）为何使 RTL 的 `u_ftb0` / `u_ftb1` 比模型早生效或命中 `0x80000084` 块。
-
----
-
-## 4. 已批准的「干净版本」后续行动清单
-
-按顺序执行（每项独立提交，未完成并核实不合入 `main`）：
-
-### A. 修合并后 44/77 周期分歧（阻塞项）
-- 利用第 3 节线索对齐 RTL 与模型至 `fm_gate 77/77` 0 周期差。
-- 顺手加固 `rtl/scripts/first_diff.sh`：若未显式传入 `TM`（或指向与当前 RTL 不匹配的模型），报错退出而不再静默退回 `main` 模型。
-
-### B. 解决 SRAM 上电初值依赖（`-DSYNTHESIS` 周期差根因 & 硅片风险修复）
-- **根因**：设计依赖 SRAM 上电初值；普通仿真走 `initial`、`-DSYNTHESIS` 由 Verilator 置 0、真实芯片随机上电，三者不一致。仅靠 XOR 编码不能解决真实硅片问题。
-- **审计发现的严重隐患**：`rtl/rtl/memsys/axi_llc/axi_llc_tables.sv` 将 `LLC_VALID`、`LLC_DIRTY`、`LLC_PF`、`LLC_REPL` 存在 `ttg_sram_1r1w` 中且**无复位清零扫描**；硅片随机上电会产生假命中与脏行乱写回 DDR，是真实功能 bug。
-- **方案**：
-  1. 在 `ttg_sram_1rw` / `ttg_sram_1r1w` 增加可选 `INIT_SWEEP` 状态机，复位释放后按 `INIT_VAL` 顺序清零整张表，汇总 `init_done` 后再释放核复位（约 4K 拍；测试台从 `init_done` 起计周期，模型周期不变）。
-  2. 移除包装内的 `` `ifndef SYNTHESIS `` `initial` 阵列赋值，使仿真行为与硅片一致。
-  3. 补齐新门禁：`-DSYNTHESIS` + `SOC_XINIT_UNIQUE=1`（随机上电）跑 `fm_gate 77/77` 0 周期差（先确认现况可复现失败，再修通）。
-
-### C. 清零后端 `UNOPTFLAT` 与 `main` `lint.sh` 告警
-- **`ren_elim_sel.sv`（4 条）**：`split_var` 因动态索引失效，改用每级独立 generate 作用域信号（`g_jump[s].*_o`）并裁剪末级未用输出（原型已通过 200 万次随机新旧对拍 0 差，且 `^→~^` 变异抓出 `169,957` 错）。同时修复已编译不过的 `tests/ren_elim_sel/run.sh`。
-- **`isu_iq_select.sv` / `isu_iq.sv`（1 条，开 `split_var` 后暴露跨 `g_iq[1/4/5]` 共 11 条）**：拆解跨端口信号聚合为无数组粒度反馈的分层信号，用等价测试 + Tier 1（`$abcloop=0`）验证。
-- 全部清零后，从 `lint_chip.sh`、`lint_soc.sh`、`lint.sh` 及 `tb/*/build.sh` 移除 `-Wno-UNOPTFLAT`。
-- 修掉 `main` 上 `lint.sh` 失败项：`back_top_glue.sv` 3 处超 120 列折行、`exu.sv` 补 `// Ref:` 头，并解决 `back_top.sv`（802 行）/ `exu.sv`（491 行）超 400 行告警（拆分或明确生成文件豁免规则）。
-
-### D. `fe-2ahead` 清理与全量验证
-- 删除 `trace-model-fe-2ahead` 中 20 个 `FE_*` 运行时实验开关并更新 `trace-model/docs/ENV_VARS.md`。
-- 用 `write_baseline.sh` 与 `regen_refs.sh` 重生成正式基线（消除 `/tmp` 临时参考表）。
-- 本地全过：`62+62+68`、Linux 到 `login:`、`comb_graph --check`、`fm_gate`（常规 + `-DSYNTHESIS SOC_XINIT_UNIQUE=1` + strict/SVA）、`riscv_tests_gate` 152/152、fuzz 冒烟、`soc_gate`。
-- 集群（`eda`）：SPEC06 386 点（`PMU=1`，核实 IPC 损益）、8 线程 `core_tb` Linux 26 窗、`soc_gate --linux`，以及 **统一 SDC（`clk=0.65 ns`、真实 SRAM、`unc=0.05`、`io=0.12`）** 下的 `front_top`/`back_top`/`mem_top` Tier 1 与 Tier 2a/3 PPA 实测对比。
-
-### E. 文档与流程规范化
-- `docs/WORKFLOW.md`：补入「§8 时序开发流程」（统一 SDC、`L0–L3` 分级与合入门槛）、SRAM 初值规则，禁止 `-Wno-UNOPTFLAT` 且要求全量 `lint.sh` exit 0。
-- `docs/TIMING.md`：建立统一口径的时序计分板，回填 EXP-072 `isu_new`（`-0.22 ns`、`area 452,162`）与 EXP-073 NFS 上遗漏的 Tier 1 数据。
-- 修正 `.agents/skills/ai-huma-rtl-dev/SKILL.md` 中过时甚至错误的 `tb/soc/build.sh` `SOC_FM` 命令（应为 `tb/core/build.sh` `core_tb`）与 `synth_depth` 口径；修正 `docs/GUIDE.md` 失效的「09 报告第 9 节」链接；升级 `scripts/doc_lint.py` 检查规则；清理 `docs/TODO.md`；合入前撰写 `EXP-074`。
+合并 EXP-073 后的 44/77 周期分歧曾怀疑是 EXP-073 提交/重定向时序改动让 RTL 的 `u_ftb0` / `u_ftb1` 提前生效（`add.bin` 第 62 条提交处 `beq@0x78` 的预测不同）。A 项已查明原因是参考表配置不对，带上 RTL 配置后 `add.bin` 307 条提交逐拍相同，这些线索不再需要。

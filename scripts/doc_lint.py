@@ -3,8 +3,11 @@
 
 Checks:
   1. Broken relative markdown links across living docs
-  2. Stale/deleted keywords lingering in living docs (excludes archive/, LOG.md, MAIN_RECORDS.md)
+  2. Stale/deleted keywords lingering in living docs (excludes archive/, LOG.md, MAIN_RECORDS.md, EXPLORATION.md,
+     docs/exp/EXP-*.md and rtl/docs/modules/). A line is skipped when it says the name is gone (HISTORICAL_NOTE_RE),
+     and so is every line under a heading that does (e.g. the "已删除" sections of trace-model/docs/ENV_VARS.md).
   3. Oversized living docs (> 450 lines) that may need splitting/archiving
+Not checked: paths and names inside `code spans` (only the explicit STALE_PATTERNS below), counts, section numbers.
 """
 import os
 import re
@@ -20,6 +23,16 @@ LIVING_DIRS = [
     "rtl/tools/fuzz",
     "trace-model/docs",
     "function-model/docs",
+    ".agents",
+]
+
+# Single living files outside LIVING_DIRS
+LIVING_FILES = [
+    "README.md",
+    "GEMINI.md",
+    "trace-model/README.md",
+    "rtl/README.md",
+    "function-model/README.md",
 ]
 
 # Historical / append-only files exempt from stale-keyword and size checks
@@ -29,24 +42,43 @@ EXEMPT_STALE = {
     "docs/EXPLORATION.md",
     "rtl/docs/deviations.md",
     "rtl/docs/09-synthesis-report.md",
-    "trace-model/docs/LSU_PIPE.md",
-    "trace-model/docs/LSU_PIPE_IPC.md",
-    "trace-model/docs/LSU_TIMING.md",
 }
+EXEMPT_STALE_RE = re.compile(r"^docs/exp/EXP-\d+.*\.md$")   # per-experiment records are append-only history
+
+# The 20 front-end switches removed on exp/fe-2ahead (2026-11-28) plus the EXP-051 ones (2026-11-21)
+_FE_DELETED = (
+    "FE_PRED_ARCH|FE_AH_MODE|FE_SINGLE_PRED|FE_BPU_S3|FE_FAST_OVR|FE_TRAIN_LAT|FE_S2_SUP_TAGE|FE_AH_EX_TAGE|FE_AH_WAYS|"
+    "FE_ATAGE_N|FE_AH_CUR_TAG|FE_AH_SEC_TAG|FE_AH_SELF0|FE_ITT_CFG|FE_UFTB_N|FE_UFTB_FAST_FILL|FE_NO_WRB|FE_AFTB_N|"
+    "FE_AFTB_W|FE_ICACHE_PIPE|FE_PAIR|FE_IPF|FE_IPF_LAT"
+)
 
 STALE_PATTERNS = [
     (r"\bLSU_PIPE_NOWD\b", "deleted env var LSU_PIPE_NOWD (default config now equals RTL)"),
     (r"\bROB_COMPACT\b", "deleted switch ROB_COMPACT (compact ROB is now the only ROB)"),
     (r"47\.117\.141\.194", "decommissioned Aliyun server IP"),
+    (r"\b(" + _FE_DELETED + r")\b", "deleted trace-model FE_* switch (fe-2ahead / EXP-051)"),
+    (r"\bME_CHECK\b", "deleted env var ME_CHECK (2026-11-16)"),
+    (r"\bBPO_LOOP\b", "deleted loop predictor switch BPO_LOOP (2026-11-16)"),
+    (r"\bBPU_S2_TAGE_BASE\b", "removed SRAM (single-set BPU, SRAM reset sweep)"),
+    (r"\bbpu_ub_track|\bbpu_updq\b|\bbpu_ub_look\b|\bbpu_ftb_tage\.sv", "deleted BPU RTL file"),
+    (r"gen_backtop\.py|gen_soc_top\.py", "deleted RTL generator (back_top / soc_top are hand-maintained)"),
+    (r"-Wno-UNOPTFLAT", "-Wno-UNOPTFLAT was removed from every lint / build script (2026-11-28)"),
+    (r"本机未(安)?装 ?Yosys", "Yosys + yosys-slang are installed on the Mac (only iprc-jump has none)"),
+    (r"SOC_FM=1[^`]*tb/soc/build\.sh|fm_gate\.sh[^`]*obj/soc_tb\b", "the per-commit FM testbench is tb/core/build.sh -> obj/core_tb"),
+    (r"trace-model-pmu/", "old worktree path (now trace-model/scripts/pmu/)"),
+    (r"27 ?窗", "the Linux checkpoint library has 26 windows (s01..s26)"),
+    (r"\bfleet\.sh\b", "decommissioned fleet.sh flow"),
 ]
 
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 CODE_SPAN_RE = re.compile(r"`[^`]*`")
-HISTORICAL_NOTE_RE = re.compile(r"已删除|删掉|已停用|已退役|并不存在|已改正|此前|曾|原")
+# Explicit "this is gone / history" markers only (a bare 原 / 曾 also matched 原因 / 原理 / 原则 and hid real hits)
+HISTORICAL_NOTE_RE = re.compile(r"删除|删掉|删去|去掉|已停用|已退役|已作废|并不存在|已改正|改名前|不再|不加|不带|历史|removed|deleted")
+HEADING_RE = re.compile(r"^#{1,6} ")
 
 
 def collect_md():
-    files = []
+    files = [os.path.join(ROOT, f) for f in LIVING_FILES if os.path.isfile(os.path.join(ROOT, f))]
     for d in LIVING_DIRS:
         p = os.path.join(ROOT, d)
         if not os.path.isdir(p):
@@ -86,16 +118,20 @@ def main():
                         broken.append((rel, idx, target))
 
         # 2. Stale keyword check (living docs only; skip lines explicitly noting removal/deprecation)
-        if rel not in EXEMPT_STALE and not rel.startswith("rtl/docs/modules/"):
+        if rel not in EXEMPT_STALE and not EXEMPT_STALE_RE.match(rel) and not rel.startswith("rtl/docs/modules/"):
+            in_history = False
             for idx, line in enumerate(lines, 1):
-                if HISTORICAL_NOTE_RE.search(line):
+                if HEADING_RE.match(line):
+                    in_history = bool(HISTORICAL_NOTE_RE.search(line))
+                    continue
+                if in_history or HISTORICAL_NOTE_RE.search(line):
                     continue
                 for pat, msg in STALE_PATTERNS:
                     if re.search(pat, line):
                         stale.append((rel, idx, msg))
 
         # 3. Size check (living docs only)
-        if rel not in EXEMPT_STALE and len(lines) > 450:
+        if rel not in EXEMPT_STALE and not EXEMPT_STALE_RE.match(rel) and len(lines) > 450:
             oversized.append((rel, len(lines)))
 
     print(f"doc_lint: scanned {len(collect_md())} living markdown files")
@@ -105,7 +141,7 @@ def main():
             print(f"  {rel}:{idx} -> {t}")
     if stale:
         print(f"\n[STALE KEYWORDS] ({len(stale)}):")
-        for rel, idx, msg in stale[:30]:
+        for rel, idx, msg in stale[:80]:
             print(f"  {rel}:{idx} -> {msg}")
     if oversized:
         print(f"\n[OVERSIZED LIVING DOCS >450 lines] ({len(oversized)}):")
