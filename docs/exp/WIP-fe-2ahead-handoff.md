@@ -91,6 +91,25 @@ RTL 的 `ref_cycles_nopf.txt`；模型 `config.h` 里 RTL 与模型都不读的�
 验证：`lint_chip` / `lint_soc` 0；`core_tb` 0 告警，`fm_gate` 77/77、0 周期差；`soc_gate` 11/11；单元测试 isu_iq_select、ren_elim_sel、wb_gate、fp_decode、div_check 通过；模型 77 个参考程序周期全同、门禁 62/62、68/68。
 早就坏了、与本次无关的单元测试（待修）：`tests/fp_gate`（驱动的 `cand_lat` 口在 EXP-073 改成 `cand_cls_1h` 后没跟上）、`tests/pmu`（`pmu_tb` 的 `NUM_EV` 52 ≠ RTL 66，08 D-2）、`tests/common_prims`（Mac 上链接缺 `sc_time_stamp`）。
 
+## 3.3 RTL 冗余清理 C：EXP-051 2-taken 双块残留（2026-11-29）
+
+EXP-070 起模型和 RTL 都不再产生 2-taken 双块（RTL `bpu.sv` 把 `pair_valid` 等接 0，模型没有任何地方给 `pair_valid` 赋值；
+同页跨行时第二行由 I-cache B 口读出，`base_a + a_len*2 == base_b` 恒成立，所以 `pair_disc` / `multi` 恒 0）。删除前在 `front_pd_info` 里加了
+临时 `$fatal` 探针（`multi`、`seg_first`、第二个 RAS 操作、`nb_base` 非 0 就停），`fm_gate` 77 个程序和 Linux s04 / s12 两个窗口都没触发。
+删掉：RTL 约 610 行（`predecode_checker` 的多段检查、`front_pd_info` 第二段、`front_pred_path` 的 disc 链、BPU 的 pair 输出与第二个 RAS 操作、
+`front_pkg` 的 pair 字段、FTQ 里存的 `is_pair` / `base_b` / `a_len` / `nslots`，`ftq_meta` SRAM 每项 79 → 74 位、`ftq_pc` 每项 240 → 161 位、
+`inst_fifo` 每项 716 → 652 位）；模型 `front_top.cpp`、BPU 输出、FTQ、checker 里对应的代码。`core_tb` 的 PT 指纹原来按 `fe2ftq_s2` 的打包位置取
+valid 位，改成按信号名读 `s2_wr_en`。
+验证：`lint_chip` / `lint_soc` 0；`fm_gate` 77/77、0 周期差；模型 77 个参考程序周期全同、门禁 62/62、68/68、调度检查不变、Linux 运行输出与改前逐字节相同；
+Linux s04 / s12 两个窗口 RTL 与模型的指纹都和 A+B 版本逐行相同。
+
+## 3.4 Linux 窗口对不上（fe-2ahead 原有问题，待查）
+
+本机用 `linux_segments_cmp.sh` 跑 s04、s12 两个窗口（`AI-Huma-data/linux_rv64gc/ckpt`，各 400 万周期）：逐条对功能模型 0 处不一致，
+但取指指纹对不上：s04 预测（PT）从时间段 2208（约 220 万周期）、提交更新（UP）从 2214 起不同；s12 PT 从 347、UP 从 1417 起不同。
+分叉之后差别小（UP 总数差 0.01%–0.55%，s12 的 PT 多 2.8%）。交接时的 rtl `4608ddf` 和清理前的 `5e5d40f` 结果完全相同，
+所以是 fe-2ahead 原有的问题（只有小程序对齐过），不是本次清理引入的。最快的复现是 s12 前 35 万周期：用 `FPR_DUMP` 两边打出那一段的前端事件逐条比。
+
 ## 4. 已作废的调试线索（备忘）
 
 合并 EXP-073 后的 44/77 周期分歧曾怀疑是 EXP-073 提交/重定向时序改动让 RTL 的 `u_ftb0` / `u_ftb1` 提前生效（`add.bin` 第 62 条提交处 `beq@0x78` 的预测不同）。A 项已查明原因是参考表配置不对，带上 RTL 配置后 `add.bin` 307 条提交逐拍相同，这些线索不再需要。
