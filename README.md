@@ -20,7 +20,7 @@ AI-Huma 有两层意思：
 | 建立起点 | 至 2026-11-04 | 从 tututugege/simulator 蒸馏出 trace-model（代码从约 8.4 万行降到 4.3 万行、更快，周期与原模型完全一致）；逐模块翻译出 RTL，与原模型逐拍对照；接入 function-model。逐拍对照体系完成使命后退役（rtl 标签 `legacy-reference`）。 |
 | 自主优化 | 2026-11-04 至 11-11 | 正确性改为对照 function-model，建立“探索 → 验证 → 合入 main”流程（[WORKFLOW.md](docs/WORKFLOW.md)）；落地 DRAMsim3 DDR4 模型、L1D 预取器、PMU、分级 LSU、访存推测、write buffer、多表 ITT、紧凑 ROB 等基础优化（EXP-005..028）。 |
 | rv64gc 迁移与模型重构 | 2026-11-11 至 11-17 | 从 rv32imab 全面迁移至 `rv64gc` + `Sv39`（含 F/D、C 扩展；rv32 归档于各仓 `rv32-legacy` 分支）；随后完成 trace-model 四轮零周期差结构重构（统一 `In/Out` + `CONTRACT` 声明与自动调度生成 `comb_graph.py`、精简环境变量、提速 ~20%，详见 [trace-model/docs/SCHEDULING.md](trace-model/docs/SCHEDULING.md)）。 |
-| 体系结构冲刺与 15+ 分里程碑 | 2026-11-18 至 11-23 | **从 11.37 分/GHz 演进至 `15.33 分/GHz`（+34.8%，SPEC06 INT 386/386 点），三仓全量对齐**：① 默认配置 = RTL 配置，删看门狗与旧开关，建立模块级文档先行与 Yosys 深度代理综合基线（EXP-044..046）；② 访存与前端大升级：L1 硬件 Berti + LLC BOP/Bingo 双优先级空间预取（EXP-048/058）、块级 1-Ahead FTB + `2-taken` + 2-Ahead B + 真 4-Bank ICache + 实 AXI FDIP 与前端重构（EXP-050/051/053）、统一 L2 TLB + Sv39 PWC（EXP-056）；③ 后端性能与面积协同：`c.mv` 1-hop 移动消除（EXP-052）、`PRF=256 / ROB=256` 扩窗（EXP-055）、唤醒驱动 6b EXU Bypass 与 `isu`/`ren` 公共原语平衡树降深度、`ren` 稀疏 K=4 检查点 + `ren_log` 前向 Walk（`ren` 面积 −73.2%，EXP-059）、**Load L2 推测唤醒（`load-to-use 4→3`）突破 15 分大关（`15.25 /GHz`，EXP-060）**；④ 执行单元物理化与自研可综合 FPU：Radix-4 Booth 乘法 + 1× Radix-16 Early-out 变延迟除法与 EXU 动态唤醒 + **全套自研可综合 RV64FD FPU（5 核心 `<100` 层，235 万条 SoftFloat 0 差，`-DFPU_REAL` 整核 69/69）**（`15.33 /GHz`，EXP-061）。下一阶段重点：剩余超 100 层模块降深度与 Synopsys DC 工艺库时序综合（见 [TODO.md](docs/TODO.md)）。 |
+| 体系结构冲刺与 15+ 分里程碑 | 2026-11-18 至 11-23 | **从 11.37 分/GHz 演进至 `15.33 分/GHz`（+34.8%，SPEC06 INT 386/386 点），三仓全量对齐**：① 默认配置 = RTL 配置，删看门狗与旧开关，建立模块级文档先行与 Yosys 深度代理综合基线（EXP-044..046）；② 访存与前端大升级：L1 硬件 Berti + LLC BOP/Bingo 双优先级空间预取（EXP-048/058）、块级 2-block ahead FTB + `2-taken` + 3-block ahead B + 真 4-Bank ICache + 实 AXI FDIP 与前端重构（EXP-050/051/053）、统一 L2 TLB + Sv39 PWC（EXP-056）；③ 后端性能与面积协同：`c.mv` 1-hop 移动消除（EXP-052）、`PRF=256 / ROB=256` 扩窗（EXP-055）、唤醒驱动 6b EXU Bypass 与 `isu`/`ren` 公共原语平衡树降深度、`ren` 稀疏 K=4 检查点 + `ren_log` 前向 Walk（`ren` 面积 −73.2%，EXP-059）、**Load L2 推测唤醒（`load-to-use 4→3`）突破 15 分大关（`15.25 /GHz`，EXP-060）**；④ 执行单元物理化与自研可综合 FPU：Radix-4 Booth 乘法 + 1× Radix-16 Early-out 变延迟除法与 EXU 动态唤醒 + **全套自研可综合 RV64FD FPU（5 核心 `<100` 层，235 万条 SoftFloat 0 差，`-DFPU_REAL` 整核 69/69）**（`15.33 /GHz`，EXP-061）。下一阶段重点：剩余超 100 层模块降深度与 Synopsys DC 工艺库时序综合（见 [TODO.md](docs/TODO.md)）。 |
 
 ## 三个部分
 
@@ -82,8 +82,8 @@ git submodule update --init          # 取出 function-model、trace-model、rtl
 |---|---|---:|---:|
 | 基线（EXP-046） | 宽发射乱序核 + 紧凑 ROB 128 + 访存推测 + 写缓冲 + LLC/L1I SRRIP | `11.37 /GHz` | — |
 | **EXP-048** | L1 硬件 Berti 预取 + LLC Best-Offset (BOP) + L1D/LLC MSHR 16/16 | `12.11 /GHz` | +6.58% |
-| **EXP-050** | 块级 1-Ahead FTB + S2 Block-TAGE / Block-ITT 分支预测器（BPU 面积 −50%） | `13.14 /GHz` | +8.48% |
-| **EXP-051 / 053** | 前端 `2-taken` 双块融合 + 2-Ahead B + 真 4-Bank 1R1W ICache + 2 读口 ITLB + 实 AXI FDIP + 前端去补丁清理（`front_top` 面积 −26.8% / 深度 −39.3%） | `13.48 /GHz` | +2.60% |
+| **EXP-050** | 块级 2-block ahead FTB + S2 Block-TAGE / Block-ITT 分支预测器（BPU 面积 −50%） | `13.14 /GHz` | +8.48% |
+| **EXP-051 / 053** | 前端 `2-taken` 双块融合 + 3-block ahead B + 真 4-Bank 1R1W ICache + 2 读口 ITLB + 实 AXI FDIP + 前端去补丁清理（`front_top` 面积 −26.8% / 深度 −39.3%） | `13.48 /GHz` | +2.60% |
 | **EXP-052** | RV64GC 16-bit `c.mv` 规范化 + 组内 1-hop 关键链移动消除 | `13.49 /GHz` | +0.55% |
 | **EXP-055** | 后端指令窗口扩展 `PRF=256 / ROB=256` + `ren` 公共原语降深度（`91` 层） | `14.24 /GHz` | +5.64% |
 | **EXP-056** | 统一 L2 TLB（1024 项 4 路 1RW SRAM + 8 项大页 CAM）+ 16 项 Sv39 PWC（`ptw_walk` 仅 5.4k cells / 44 层） | `14.69 /GHz` | +3.17% |
