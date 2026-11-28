@@ -18,12 +18,12 @@ AI-Huma/                                  总仓库（开发机 iprc-jump：~/AI
 |---|---|---|
 | 第一次了解项目 | [../README.md](../README.md) | 本文第 2 节 |
 | 知道规则：分支、提交、正确性标准、什么时候能合入 main | [WORKFLOW.md](WORKFLOW.md) | rtl [06-equivalence-policy.md](../rtl/docs/06-equivalence-policy.md) |
-| 查现在的性能、面积数字 | [MAIN_RECORDS.md](MAIN_RECORDS.md)（最新一行） | rtl [09-synthesis-report.md](../rtl/docs/09-synthesis-report.md) 第 9 节 |
+| 查现在的性能、面积数字 | [MAIN_RECORDS.md](MAIN_RECORDS.md)（最新一行） | rtl [09-synthesis-report.md](../rtl/docs/09-synthesis-report.md) 第 21–23 节（最近几次合入的 DC / Tier 1 数字） |
 | 查接下来要做什么 | [TODO.md](TODO.md) | — |
 | 查某次改动做了什么、怎么验证的 | [LOG.md](LOG.md) | 对应仓库的 git log |
 | 做一次架构/性能探索 | [WORKFLOW.md](WORKFLOW.md) 第 4、5.1 节 | [EXPLORATION.md](EXPLORATION.md)（先看有没有人做过） |
 | 把探索结论合入 main | [WORKFLOW.md](WORKFLOW.md) 第 6 节（步骤清单，含 6.1 文档整理） | [MAIN_RECORDS.md](MAIN_RECORDS.md) 的格式 |
-| 查某个环境变量（运行时开关）的含义和默认值 | trace-model [docs/ENV_VARS.md](../trace-model/docs/ENV_VARS.md)（全部 16 个；默认配置 = RTL） | trace-model [docs/PROJECT.md](../trace-model/docs/PROJECT.md) |
+| 查某个环境变量（运行时开关）的含义和默认值 | trace-model [docs/ENV_VARS.md](../trace-model/docs/ENV_VARS.md)（运行时读取的全部环境变量；默认配置 = RTL） | trace-model [docs/PROJECT.md](../trace-model/docs/PROJECT.md) |
 | 构建 / 运行 rv64（`XLEN=64`） | [../README.md](../README.md) “复现”的 rv64 段 | rtl [scripts/README.md](../rtl/scripts/README.md)、[EXPLORATION.md](EXPLORATION.md) EXP-029 |
 | 在集群 / 服务器上跑 SPEC | [SERVER.md](SERVER.md) | [PMU.md](PMU.md)（TMA 口径） |
 | 构建、跑 trace-model 和它的 gate | trace-model [README.md](../trace-model/README.md) | trace-model [docs/PROJECT.md](../trace-model/docs/PROJECT.md)（架构、gate、参数开关） |
@@ -50,6 +50,18 @@ AI-Huma/                                  总仓库（开发机 iprc-jump：~/AI
 | [SERVER.md](SERVER.md) | 开发机与集群怎么用：当前开发机 `iprc-jump`（9950X3D）、`login-inband`、`eda` 计算集群、NFS SPEC/Linux/Spike/DC 路径与综合/批跑流程 | 换服务器或流程变化时 |
 | [PMU.md](PMU.md) | 性能监控单元：事件表、TMA 口径、硬件计数器块、trace-model 分析层、接进 RTL 的计划 | PMU 设计变化时 |
 | [MAIN_RECORDS.md](MAIN_RECORDS.md) | 每次合入 main 一行（版本、正确性、性能、RTL 周期、综合）+ 一节“变化”；**当前数字的权威来源** | 每次合入 main |
+| [exp/README.md](exp/README.md) | `EXP-068` 起每个实验一个文件 `exp/EXP-<编号>-<简称>.md` 的约定和模板；`exp/WIP-<名字>-handoff.md` 是进行中工作的交接记录（合入后删掉，结论写进 EXP 文件） | 新实验、交接时 |
+| `archive/` | 归档的历史正文（`EXPLORATION_001_067.md`） | 不再修改 |
+| `workflow_fig.*`、`multi_agent_fig.*`、`workflow.pptx` | 介绍项目流程用的图和幻灯片 | — |
+
+### 总仓库其它文件
+
+| 文件 | 管什么 |
+|---|---|
+| [../GEMINI.md](../GEMINI.md) | AI 助手每轮必须遵守的红线和导航（规则正文仍在 WORKFLOW / SERVER / 本文） |
+| `../.agents/skills/<名字>/SKILL.md` | 按任务加载的操作清单：`ai-huma-eda`（集群）、`ai-huma-exp`（trace-model 探索）、`ai-huma-rtl-dev`（RTL 开发）、`ai-huma-merge-main`（合入 main） |
+| `../scripts/doc_lint.py` | 文档检查：断链、已删名字残留、超长活文档（第 4 节） |
+| `../scripts/ppa_est.py` | Tier 0 快速 PPA 估算（SRAM 宏拼接、面积），由 `rtl/scripts/fast_ppa.sh --tier 0` 调用，只在 `eda` 上跑 |
 
 ### function-model
 
@@ -70,7 +82,8 @@ AI-Huma/                                  总仓库（开发机 iprc-jump：~/AI
 | [README.md](../trace-model/README.md) | 是什么、建模方式、代码风格、构建、gate |
 | [docs/PROJECT.md](../trace-model/docs/PROJECT.md) | 架构、来历、gate 和大程序标准周期、参数开关（`CFG_*`）、验证手段 |
 | [docs/SCHEDULING.md](../trace-model/docs/SCHEDULING.md) | 一拍的调度：模块契约、自动生成的 `SimCpu::cycle()`、共享状态与核对脚本 |
-| [docs/ENV_VARS.md](../trace-model/docs/ENV_VARS.md) | 运行时读取的全部环境变量（16 个），默认配置 = RTL 配置，比周期无需任何环境变量 |
+| [docs/ENV_VARS.md](../trace-model/docs/ENV_VARS.md) | 运行时读取的全部环境变量，默认配置 = RTL 配置，比周期无需任何环境变量 |
+| [docs/STYLE.md](../trace-model/docs/STYLE.md) | 代码风格规则（模块结构、命名、写法） |
 | `docs/archive/` | 历史阶段重构过程笔记归档（`LSU_PIPE*.md`、`LSU_TIMING.md`、`LINUX_ALIGN.md`、`FRONT_MODULES.md`） |
 | `front-end/*.md` | 上游带来的前端写法规范和训练函数清单（前端代码的参考） |
 
@@ -85,7 +98,7 @@ AI-Huma/                                  总仓库（开发机 iprc-jump：~/AI
 | [05-module-tracker.md](../rtl/docs/05-module-tracker.md) | 模块进度表（自动生成） |
 | [06-equivalence-policy.md](../rtl/docs/06-equivalence-policy.md) | 正确性原则：现行门禁、不比较什么 |
 | [08-risk-register.md](../rtl/docs/08-risk-register.md) | 风险登记簿（只记风险） |
-| [09-synthesis-report.md](../rtl/docs/09-synthesis-report.md) | 面积代理综合的方法和逐模块数字 |
+| [09-synthesis-report.md](../rtl/docs/09-synthesis-report.md) | 综合报告：TSMC 28nm DC 签核与 Tier 0–2b 快速 PPA 的方法和逐模块数字（第 15–23 节） |
 | [modules/](../rtl/docs/modules/) | 每个模块的设计笔记（开发前必须先更新，见 `WORKFLOW.md` 第 7 节） |
 | [deviations.md](../rtl/docs/deviations.md) | 旧体系的差异登记（不再新增，S 编号仍被引用） |
 | [scripts/README.md](../rtl/scripts/README.md) | 脚本索引 |

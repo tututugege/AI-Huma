@@ -2,7 +2,7 @@
 
 AI-Huma 是一个乱序 RISC-V CPU 的设计项目：人定方向和验收标准，AI 做大部分设计、验证和实现工作。
 
-我们从一个开源模拟器（tututugege/simulator）出发建立起点，随后完成了向 `rv64gc` + `Sv39` 的全面演进与 60 余项体系结构探索。经过前端块级预测与双块融合、后端扩窗与稀疏检查点重构、L2 TLB / Berti / BOP / Bingo 访存层次升级、Load L2 推测唤醒、Radix-4 Booth 乘法 / Radix-16 Early-out 除法以及**全套自研可综合 RV64FD FPU** 的全栈落地，项目在 SPEC06 INT 386 点上已突破 **`15.33 分/GHz`**，且 `function-model` / `trace-model` / `rtl` 三仓逐程序周期 100% 对齐。
+我们从一个开源模拟器（tututugege/simulator）出发建立起点，随后完成了向 `rv64gc` + `Sv39` 的全面演进与 60 余项体系结构探索。经过前端块级预测与双块融合、后端扩窗与稀疏检查点重构、L2 TLB / Berti / BOP / Bingo 访存层次升级、Load L2 推测唤醒、Radix-4 Booth 乘法 / Radix-16 Early-out 除法以及**全套自研可综合 RV64FD FPU** 的全栈落地，项目在 SPEC06 INT 386 点上曾达到 **`15.33 分/GHz`**（1 GHz 旧口径；2 GHz 新口径的当前数字见下文），且 `function-model` / `trace-model` / `rtl` 三仓逐程序周期 100% 对齐。
 
 当前项目已进入**物理实现与时序收敛新阶段**：在保持 15+ 分/GHz 架构竞争力的同时，集中推进剩余超 100 层模块的逻辑深度压缩与 Synopsys DC 工艺库时序/面积/功耗综合，持续探索人机协同的 Agentic CPU 设计范式。
 
@@ -27,14 +27,14 @@ AI-Huma 有两层意思：
 | 部分 | 目录 | 作用 |
 |---|---|---|
 | **function-model** | `function-model/` | 功能模型：只管指令执行的结果（寄存器、访存、CSR、分页），不管时序。基于 tututugege/GenSimpoint，库名 `librefcpu`；main 上为 rv64gc（`XLEN=64`、`FP=1`；`RVC=1` 构建带 C 扩展的版本）。也负责 SPEC 的 BBV/SimPoint/检查点生成。 |
-| **trace-model** | `trace-model/` | 我们的时序模型和架构探索平台：起点由 tututugege/simulator 蒸馏而来，不计算数据值，分支方向/目标、地址、store 数据、CSR 写数据都来自功能模型提供的“事实”，只保留周期精确的时序行为。核参数的唯一来源（`include/config.h`）；运行时开关全部列在 [trace-model/docs/ENV_VARS.md](trace-model/docs/ENV_VARS.md)（13 个环境变量）。建模方式和代码风格见 trace-model 的 [README](trace-model/README.md)，一拍的调度（模块声明、自动生成、改了模块之后怎么做）见 [trace-model/docs/SCHEDULING.md](trace-model/docs/SCHEDULING.md)（`scripts/comb/comb_graph.py --check` 核对）。 |
+| **trace-model** | `trace-model/` | 我们的时序模型和架构探索平台：起点由 tututugege/simulator 蒸馏而来，不计算数据值，分支方向/目标、地址、store 数据、CSR 写数据都来自功能模型提供的“事实”，只保留周期精确的时序行为。核参数的唯一来源（`include/config.h`）；运行时读取的环境变量全部列在 [trace-model/docs/ENV_VARS.md](trace-model/docs/ENV_VARS.md)。建模方式和代码风格见 trace-model 的 [README](trace-model/README.md)，一拍的调度（模块声明、自动生成、改了模块之后怎么做）见 [trace-model/docs/SCHEDULING.md](trace-model/docs/SCHEDULING.md)（`scripts/comb/comb_graph.py --check` 核对）。 |
 | **rtl** | `rtl/` | 我们的 SystemVerilog 实现：包含核+存储子系统（`soc_top`，由 `tb/core/core_tb` 守护与 `trace-model` 逐拍周期对齐及 `function-model` 逐条对拍）与流片向全片 SoC 顶层（`chip_top`，含双层 ARM IHI 0022E Full-AXI4 互联与真实片上外设，由 `tb/soc/soc_tb` 与 `scripts/soc_gate.sh` 守护）；核参数包由 `trace-model/include/config.h` 生成（`make cfg`）。 |
 
 三者的关系：function-model 定义“对不对”（架构行为），trace-model 定义“快不快”（周期）并用来做架构探索；rtl 的架构行为必须与 function-model 一致，合入 main 时同一配置下的周期必须与 trace-model（默认配置即 RTL 配置，无需额外环境变量）逐个程序相等。
 
 ## 仓库结构
 
-`AI-Huma` 本身是**总仓库**，只放全项目文档（`docs/`）和忽略规则；三个子项目是各自独立的 git 仓库，作为 **git 子模块**引用（`.gitmodules` 指向 `git@github.com:tututugege/AI-Huma-{func,trace,rtl}.git`）。
+`AI-Huma` 本身是**总仓库**，只放全项目文档（`docs/`）、文档检查脚本（`scripts/doc_lint.py`）、快速 PPA 估算脚本（`scripts/ppa_est.py`）、AI 助手规则（`GEMINI.md`、`.agents/skills/`）和忽略规则；三个子项目是各自独立的 git 仓库，作为 **git 子模块**引用（`.gitmodules` 指向 `git@github.com:tututugege/AI-Huma-{func,trace,rtl}.git`）。
 
 ```text
 AI-Huma/
@@ -72,7 +72,7 @@ git submodule update --init          # 取出 function-model、trace-model、rtl
 - **旧的逐模块锁步 / trace 回放 / 变异检查体系已退役**（归档在 rtl 标签 `legacy-reference`）。
 - **目标是方法，而不只是代码**：AI 和人能否系统地做 CPU 架构优化——每个想法先在模型上量化，再落到 RTL，保证正确，留下可复用的验证手段和完整记录（包括负面结果）。
 
-## 🏆 里程碑：SPEC06 INT 突破 **15 分/GHz**（当前 `main`：**`15.33 分/GHz`**，2026-11-23）
+## 🏆 里程碑：SPEC06 INT 突破 **15 分/GHz**（1 GHz 旧口径 **`15.33 分/GHz`**，2026-11-23；之后改用 2 GHz 口径，当前 `main` 的数字见下表最后几行）
 
 > 在 `rv64gc` + `Sv39` + 真实 DRAMsim3 DDR4-3200（1 GHz、60 ns 非核心延迟、无 AXI 分频）口径下，全量 SPEC06 INT **386/386 SimPoint（~95% 权重，0 失败）** 已从 `11.37 分/GHz` 演进至 **`15.33 分/GHz`（+34.8%）**，且三仓（`function-model` / `trace-model` / `rtl`）逐程序周期 100% 对齐，包含可综合 RV64FD FPU 与全量 26 窗 Linux（~1.33 亿指令）逐条对拍 0 差异！
 
@@ -115,7 +115,7 @@ README 只写概况，**各次合入的数字、配置变化和已知回退以 [
 
 ## 复现
 
-细节见 `trace-model/docs/PROJECT.md`、`rtl/docs/README.md` 与 [docs/SERVER.md](docs/SERVER.md)。要点（当前开发机 `iprc-jump`，Ubuntu / rv64gc 默认 `XLEN=64 FP=1 RVC=1`）：
+细节见 `trace-model/docs/PROJECT.md`、`rtl/docs/README.md` 与 [docs/SERVER.md](docs/SERVER.md)。要点（开发机 `iprc-jump`（Ubuntu）或 Mac；rv64gc 默认 `XLEN=64 FP=1 RVC=1`）：
 
 ```bash
 # trace-model：Makefile 会自动按固定版本 FM_REV 从 ../function-model 构建匹配的 librefcpu.a
@@ -125,13 +125,14 @@ bash scripts/run_gate.sh build/simulator results/gate      # 62 个基础程序�
 bash scripts/run_gate_c.sh build/simulator results/gate_c  # 68 个 C 扩展程序，周期等于 results/baseline/baseline_c.csv
 python3 scripts/comb/comb_graph.py --check                 # comb 调度与模块声明一致（改了模块后先跑 gen_*_order.py --write）
 
-# rtl：在 iprc-jump 上必须先切到 Verilator 5.052（系统 /usr/bin/verilator 5.020 编不过）
+# rtl：在 iprc-jump 上必须先切到 Verilator 5.052（系统 /usr/bin/verilator 5.020 编不过）；Mac 上 Homebrew 的 verilator 已是 5.052，不用切
 export PATH="$HOME/rv64spec/verilator_src/bin:$PATH"
 cd ../rtl
 bash scripts/lint.sh && bash scripts/lint_chip.sh
-SOC_FM=1 SOC_OUT=$PWD/build/soc_fm bash tb/soc/build.sh    # 自动经 scripts/fm_lib.sh 构建匹配的 librefcpu.a
-bash scripts/fm_gate.sh $PWD/build/soc_fm/obj/soc_tb $PWD/build/gate   # 69/69，并报告与 trace-model 周期不同的个数
+bash scripts/build_progs.sh                                  # 门禁程序 -> build/progs（fm_gate 从这里取）
+SOC_FM=1 CORE_OUT=$PWD/build/core_fm bash tb/core/build.sh  # core_tb（soc_top），自动经 scripts/fm_lib.sh 构建匹配的 librefcpu.a
+bash scripts/fm_gate.sh $PWD/build/core_fm/obj/core_tb $PWD/build/gate   # 77/77，并报告与 ref_cycles.txt 周期不同的个数
 ```
 
 - **默认配置即 RTL 配置（不靠环境变量对齐）**：2026-11-19 起已删除 `LSU_PIPE_NOWD` 看门狗开关，trace-model 与 RTL 默认均为 `XLEN=64 FP=1 RVC=1`，比周期和跑 SPEC 均不需要额外环境变量；PMU 默认开（`PMU=0` 关闭）。
-- **Linux 镜像与大规模集群任务**：本机 Linux 镜像在 `~/rv64spec/linux_j.bin`；SPEC06、全量 27 窗 Linux 对齐和 Yosys/DC 综合统一上 `eda` 集群，见 [docs/SERVER.md](docs/SERVER.md)。
+- **Linux 镜像与大规模集群任务**：本机 Linux 镜像在 `~/rv64spec/linux_j.bin`；SPEC06、全量 26 窗 Linux 对齐和 DC / PrimeTime 综合上 `eda` 集群（Mac 本机装有 Yosys + yosys-slang），见 [docs/SERVER.md](docs/SERVER.md)。
