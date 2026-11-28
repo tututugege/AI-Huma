@@ -103,12 +103,37 @@ valid 位，改成按信号名读 `s2_wr_en`。
 验证：`lint_chip` / `lint_soc` 0；`fm_gate` 77/77、0 周期差；模型 77 个参考程序周期全同、门禁 62/62、68/68、调度检查不变、Linux 运行输出与改前逐字节相同；
 Linux s04 / s12 两个窗口 RTL 与模型的指纹都和 A+B 版本逐行相同。
 
-## 3.4 Linux 窗口对不上（fe-2ahead 原有问题，待查）
+## 3.5 RTL 冗余清理 D：去重（2026-11-29）
+
+- 新增 `rtl/common/ttg_util_pkg.sv`（`ttg_rob_younger`、`ttg_plru4_touch / victim`），替换 ISU、EXU、PRF、LSU、DCache、PTW、LLC 里的副本；`scripts/rtl_files.sh` 先列 `rtl/common` 的包。
+- uop / 指令类型编码只在 `dis_pkg` 定义一次（原来 rob / ren / isu / exu_ctrl / exu_fu / prf / idu 各有一份），发射口能力表只留 `dis_pkg::issue_port_cap`。
+- 6 个 FU bank 包装删掉，`exu.sv` 直接例化各单元；整数 / 浮点 free list 合成一个参数化模块（新测试 `tests/ren_free_list`，1M 周期与旧模块逐拍相同）。
+- LSU：`lp_ffs` 换成 `ttg_first_set`（文件删除）；5 份 store-to-load 关系函数合成 `rel_tail` / `rel_ovl`；replay / DTLB 结果编码各只留一个定义（`memcpu_pkg`、`tlb_mmu_pkg`）。
+- LLC：BOP 与 Bingo 的候选队列合成 `axi_llc_pfq`。BPU：FTB 组号 / tag、清除位置、Ahead 哈希、折叠历史旋转函数各只留一份；SoC：`axi4_apply_strb` 与 downsizer 计算函数进 `soc_axi_pkg`。
+- 没合的：uFTB 与主 FTB 的逐槽清除循环（数据结构不同）；`bpu_spec::arch_push_vec` 与 `bpu_hist_vec` 的综合写法（会动已做形式证明的写法，需重新证明）。
+验证：`lint_chip` / `lint_soc` 0；`fm_gate` 77/77、0 周期差；`soc_gate` 11/11；单元测试 isu_iq_select、ren_elim_sel、ren_free_list、wb_gate、fp_decode、div_check 通过；
+重构的函数 / 模块都做了新旧随机对比（各 1M 级向量，0 差异），对比用的旧副本在 scratchpad，没入库（`tests/ren_free_list` 除外）。
+
+## 3.4 Linux 窗口对不上（fe-2ahead 原有问题；2026-11-29 找到并修在模型侧）
 
 本机用 `linux_segments_cmp.sh` 跑 s04、s12 两个窗口（`AI-Huma-data/linux_rv64gc/ckpt`，各 400 万周期）：逐条对功能模型 0 处不一致，
 但取指指纹对不上：s04 预测（PT）从时间段 2208（约 220 万周期）、提交更新（UP）从 2214 起不同；s12 PT 从 347、UP 从 1417 起不同。
 分叉之后差别小（UP 总数差 0.01%–0.55%，s12 的 PT 多 2.8%）。交接时的 rtl `4608ddf` 和清理前的 `5e5d40f` 结果完全相同，
 所以是 fe-2ahead 原有的问题（只有小程序对齐过），不是本次清理引入的。最快的复现是 s12 前 35 万周期：用 `FPR_DUMP` 两边打出那一段的前端事件逐条比。
+
+原因：uFTB（S0，256 项）在 RTL 里只存目标的低 20 位（`bpu_uftb.sv` 的 `tgt20`），命中时高位取自查找地址（`{rd_base[38:21], tgt20}`，Sv39 符号扩展）；
+模型存并返回完整目标。uFTB 的组号和 tag 只取地址低位，M 态固件（物理地址 `0x8000xxxx`）和内核（`0xffffffff8000xxxx`）低位相同的块会命中同一项：
+s12 在 347727 拍，固件块 `0x80007d80` 命中了内核写进去的项，模型给出内核目标 `ffffffff800079f8`、与 S2 一致、不覆盖；RTL 拼出 `0x800079f8`、与 S2 不一致、
+覆盖并多 2 个气泡。小程序没有这种别名，所以 77 个程序一直对得上。
+修法（模型对齐 RTL 的硬件结构）：`BpuFtb::s0_lookup_with_ah` 命中后把每个槽的目标改成 `sv39_va_roundtrip((base & ~低 21 位掩码) | (存的目标 & 低 21 位掩码))`。
+验证：77 个参考程序周期不变、门禁 62/62、68/68；Linux s04、s12 两个窗口 RTL 与模型的 PT / UP 指纹全部相同（`align_check` 3998 / 3954 个时间段全等）。
+
+第二处（s08，1784364 拍）：错误路径上一段 memset 循环把自己的代码覆盖了（功能模型执行错误路径的 store 会真写进它的 RAM），之后取到的这几条指令
+被 trace bridge 判为 `StaleIcache` 不执行，`addi t0, t0, 0x100` 没生效，后面的 `bltu t0, a3` 用旧 `t0` 判成跳转、多了一次重定向；
+RTL 的推测 store 不写内存，执行的是取到的指令字，`t0` 正确、判不跳。修法（模型侧，`bridge/TraceBridge.cpp`）：`StaleIcache` 的整数 ALU 指令
+（OP-IMM / OP / LUI / AUIPC / OP-IMM-32 / OP-32）把取到的指令字临时写回功能模型 RAM、执行一步、再恢复 RAM，从 pc + len 继续。
+两处修好后本机跑过的 6 个窗口（s02、s04、s06、s08、s10、s12）RTL 与模型指纹全等；77 个参考程序周期不变，门禁 62/62、68/68、关预取 62/62。
+其余窗口（本机 s00、s01、s03、s05、s07、s09、s11 和服务器上的全部 26 个）待服务器跑。
 
 ## 4. 已作废的调试线索（备忘）
 
