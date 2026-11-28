@@ -82,6 +82,15 @@ git -C rtl checkout -B rtl/fe-2ahead
   - `pmu_tb` 的 `NUM_EV = 52` 与 `PMU_NUM_EV = 66` 不一致（08 D-2）。
   - `lint.sh` 全仓 219 条 svlint 历史问题（C 第二部分）。
 
+## 3.2 RTL 冗余清理 A+B（2026-11-29）
+
+删死代码和只剩一种取值的开关（周期不变）：`FP_EN`、`LSU_MEMSPEC`（`MS`）、`MOVE_ELIM`、`PF_EN`、`HAS_LSU_BYP`、`TTG_NO_EBREAK_TRAP`、`BPU_FAST_OVR`、
+`ttg_sram_1r1w.WRITE_FIRST`、SoC skid / reg slice 的 `BYPASS`、div `LAT`；ISU 的 FP free2 链；`ah_key_ex_fh[2:1]`（`ftb_rec` SRAM 每项窄 144 位）；
+约 25 个死端口；死文件 `lsu_pkg`、`lsu_pipe`（并进 `lsu.sv`）、`lp_wbstep`、`dispatch_wake_match`、`prf_pc_port`、`front_fifo`（并进 `inst_fifo`）；
+RTL 的 `ref_cycles_nopf.txt`；模型 `config.h` 里 RTL 与模型都不读的常量；约 80 处不起作用的 lint 豁免。
+验证：`lint_chip` / `lint_soc` 0；`core_tb` 0 告警，`fm_gate` 77/77、0 周期差；`soc_gate` 11/11；单元测试 isu_iq_select、ren_elim_sel、wb_gate、fp_decode、div_check 通过；模型 77 个参考程序周期全同、门禁 62/62、68/68。
+早就坏了、与本次无关的单元测试（待修）：`tests/fp_gate`（驱动的 `cand_lat` 口在 EXP-073 改成 `cand_cls_1h` 后没跟上）、`tests/pmu`（`pmu_tb` 的 `NUM_EV` 52 ≠ RTL 66，08 D-2）、`tests/common_prims`（Mac 上链接缺 `sc_time_stamp`）。
+
 ## 4. 已作废的调试线索（备忘）
 
 合并 EXP-073 后的 44/77 周期分歧曾怀疑是 EXP-073 提交/重定向时序改动让 RTL 的 `u_ftb0` / `u_ftb1` 提前生效（`add.bin` 第 62 条提交处 `beq@0x78` 的预测不同）。A 项已查明原因是参考表配置不对，带上 RTL 配置后 `add.bin` 307 条提交逐拍相同，这些线索不再需要。
