@@ -67,7 +67,7 @@ RTL tier 1（`rtl/pmu/pmu_ev_core.sv`，`core_top` 里实例化，事件总线 `
 | 组 | 事件 | 信号来源 |
 |---|---|---|
 | 周期/提交 | CYCLES、INSTRET、COMMIT_LOAD/STORE/BRANCH/JUMP、CYC_COMMIT_ZERO/FULL | 提交口的 valid + type（`rob_commit_*`），中断拍不算（新增 `rob_bcast_interrupt` 输出口）；AMO 同时算 load 和 store |
-| 重定向 | BR_MISPRED、FLUSH_EXCEPTION、FLUSH_OTHER | `out_mispred`（冲刷也会拉高，所以 BR_MISPRED = redirect 且非 flush）、`rob_bcast_flush/exception` |
+| 重定向 | BR_MISPRED、FLUSH_EXCEPTION、FLUSH_OTHER | `dec_bcast_mispred`（分支解析广播）、`rob_bcast_flush/exception` |
 | **TMA 一级** | SLOT_FIRE、SLOT_KILLED、SLOT_FE_EMPTY、SLOT_FE_RECOV_MISPRED/FLUSH、SLOT_BE、CYC_RECOVERING | dispatch 新增输出 `slot_valid`（阶段寄存器里每槽是否有指令），`back_top` 导出 `dis2rob_dis_fire`；恢复状态是 2 个触发器 |
 
 一级公式（全部由这些计数器算出）：Retiring = INSTRET；Bad Speculation = (FIRE − INSTRET) + KILLED + RECOV_*；Frontend = FE_EMPTY − RECOV_* − REN_NOPREG − IDU_NOBRTAG；Backend = SLOT_BE + REN_NOPREG + IDU_NOBRTAG（后两项是 trace-model 独有的事件：RTL 要算对，需要把重命名 / IDU 的停顿原因接出来，目前 RTL 的一级图里它们仍在 Frontend）；总槽 = 8 × CYCLES。其中 `SLOT_BE`（后端拒绝的槽，从第一个没发射的有效槽起到最后）在 RTL 里只有总数，trace-model 里拆成 ROB 满 / IQ 满 / LDQ / STQ / 冲刷等待 / 串行化，并且这些子项的和等于 `SLOT_BE`。
