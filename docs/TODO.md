@@ -2,10 +2,6 @@
 
 全项目唯一的待办清单。每条写清为什么、做到什么算完；做完删掉，在 [LOG.md](LOG.md) 里留一行。（2026-11-23 阶段性清理：删除 EXP-029..061 已完成/已取代的条目，收敛为当前有效待办。）风险（验证缺口、变异存活）记在 [rtl/docs/08-risk-register.md](../rtl/docs/08-risk-register.md)，不在这里重复。
 
-## 进行中：`exp/fe-2ahead`（单套 3-block ahead BPU + 64 KiB 两级 ICache，含 SRAM 复位清零与去 `-Wno-UNOPTFLAT`）
-
-现状、各项完成情况和剩余工作（全量 `lint.sh`、文档与流程、集群上的 SPEC / Linux / 综合）只记在交接文档 [exp/WIP-fe-2ahead-handoff.md](exp/WIP-fe-2ahead-handoff.md)；合入 main 时把结论写进 `EXP-074` 并删掉本节。
-
 ## 待做：TSMC 28nm DC 时序收敛（第六轮目标：无黑盒真实 SRAM 整核提频 + 后端 `Issue/RegRead` 拆拍 + 大存储体宏重构）
 
 权威口径：**Synopsys DC `W-2024.09-SP2` + TSMC 28nm HPC+（`ssg0p81v125c`, 12T SVT+LVT, `compile_ultra`）**，**全面禁用 `SRAM_BLACKBOX`、统一采用 `SYNTH_TSMC28_SRAM` 真实 TSMC 28nm SRAM 宏时序/面积签核**；日常快速迭代统一使用四层 PPA 入口 `rtl/scripts/fast_ppa.sh`（Tier 0 秒级 SRAM 估算 + Tier 1 `Yosys+PT` 提速 `14×–49×` + Tier 2a/2b DC 快速与 `.ddc` 增量拼装，详见 [rtl/docs/09-synthesis-report.md](../rtl/docs/09-synthesis-report.md) §15–23 与 [exp/EXP-071-fast-ppa-eval.md](exp/EXP-071-fast-ppa-eval.md)）。

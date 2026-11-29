@@ -85,7 +85,8 @@ git submodule update --init          # 取出 function-model、trace-model、rtl
 | **EXP-069 / SoC v1** | 全核 100% 严格同步 1R1W/1RW SRAM 化（三后端模块省 `1.97 mm²`）+ 55,000-seed 严格 Fuzzer 0 FAIL + 流片向全片 SoC v1（`chip_top` + 双层 Full-AXI4 + 真外设） | **`13.94 /GHz`** | −0.57% |
 | **EXP-070** | Unified FTQ-64（删 `ptab_bypass`）+ LSU/DTLB `paddr_p1/m1` 消除 `back_top` 1.24 ns 链 + Clean BPU v11（1RW 真实 TSMC 28nm SRAM，**零黑盒 `bpu` `877 MHz` +83%、纯逻辑面积 −59.1%**）+ 同页双取 + A1/A2/B1 | `13.28 /GHz` | −4.71%（vs EXP-069） |
 | **EXP-072** | EXU 无阻塞重构（去 `ready/consume`、ISU 确定性 DIV/FDIV 占槽）+ 真 5 物理 AGU（`ISSUE_WIDTH = 19`，`ISS_REF_AGU` 清零），`exu_ctrl` −38.8%、`exu` FF −22.4% | `13.30 /GHz` | +0.14%（vs EXP-070） |
-| **EXP-073** | **最新阶段**：后端五墙合一时序切分（`ISS→RR` 两拍 + L1 推测唤醒 `lf=7` / 14 路唤醒 + WBP v2 / 预寄存 SC + `FP_FMA_LAT=4` + Dispatch/IQ/LSU 切链），去 `SRAM_BLACKBOX` | 待重跑 | 待重跑（本地 `77/77` + `fuzz 50/50` + TM `62+62+68` 全通） |
+| **EXP-073** | 后端五墙合一时序切分（`ISS→RR` 两拍 + L1 推测唤醒 `lf=7` / 14 路唤醒 + WBP v2 / 预寄存 SC + `FP_FMA_LAT=4` + Dispatch/IQ/LSU 切链），去 `SRAM_BLACKBOX` | 待重跑 | 待重跑（本地 `77/77` + `fuzz 50/50` + TM `62+62+68` 全通） |
+| **EXP-074** | 单套三块前瞻 BPU、64 KiB 两级 VIPT ICache；修复模型 LSU 前递与 RTL PMU 恢复计数 | 见 [EXP-074](docs/exp/EXP-074-fe-2ahead.md) | **+0.48%**（386 点对 EXP-073 的 IPC 几何平均） |
 
 ## 当前状态
 
