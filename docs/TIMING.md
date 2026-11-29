@@ -1,0 +1,39 @@
+# 时序计分板
+
+## EXP-074 单套前瞻 BPU 与 64 KiB ICache
+
+采用 TSMC 28nm 真实 SRAM、0.50 ns 时钟、0.03 ns 时钟不确定度、0.05 ns I/O 延迟。Tier 1 使用 Yosys 映射和 PrimeTime STA，DC 使用 compile_ultra。两套结果分别比较。负 slack 表示当前约束下有 setup 违例。
+
+### DC 最大延迟路径
+
+下表来自分支快照 `aea8efa`。报告目录为集群 `/nfs_global/S/houruyao/nightly_fe2ah/out/t3_<模块>/`，可在 `timing_max.rpt` 查看每级延迟。
+
+| 模块 | 最差 slack (ns) | 起点 → 终点 |
+|---|---:|---|
+| front_top | −0.70 | BPU 恢复记录 SRAM → 推测折叠历史寄存器 |
+| bpu | −0.67 | 恢复记录 SRAM → spec_q.ex_fh |
+| icache | −0.65 | ctl.req_valid → FDIP 队列行地址 |
+| back_top | −0.70 | LSU 的 STQ[47].wbp → ROB trap_val_q[62] |
+| mem_top | −1.16 | LLC valid SRAM → Bingo 队列计数 |
+| rob | −0.21 | hb_oh_q[7] → 指令 SRAM 读数据寄存器 |
+| isu | −0.35 | FP 唤醒计数 → IQ 源操作数等待位 |
+
+BPU 修复历史的路径在 SRAM 读出后依次判断块范围、选择 checkpoint、计算折叠历史。后续实验可将恢复候选和合法性并算，再于末级选择。ICache 的请求经过 ITLB、跨行地址计算和两次串行 FDIP 查重，可先前算 Block B 地址，再验证并行查重在满队列驱逐、同拍 clear 与双入队时的行为。
+
+### 候选与主线的 Tier 1 对照
+
+集群目录 `/nfs_global/S/houruyao/nightly_fe2ah/merge074/` 下，`ppa/` 为 RTL `bd59ecd`，`main_comparison/` 为原主线 `0608c96`。两个版本用了同一套映射脚本、SRAM 宏、库和约束。逻辑级数及 slack 取各自最差路径。
+
+| 模块 | 主线 slack (ns) | 候选 slack (ns) | 主线 → 候选逻辑级数 |
+|---|---:|---:|---:|
+| bpu | −2.12 | −1.71 | 61 → 56 |
+| icache | −1.88 | −1.32 | 63 → 75 |
+| ftq_ibuf | −0.49 | −0.60 | 36 → 46 |
+| exu_ctrl | −0.04 | −0.04 | 13 → 13 |
+| pmu_ev_core | −0.11 | −0.12 | 18 → 19 |
+
+ICache 的最差路径从控制器到数据 SRAM 地址，转移至 FDIP 队列头指针参与的队列更新逻辑。两级取指及跨行预取入队使该控制链的逻辑级数增加 12 级，最差 slack 仍改善 0.56 ns。BPU 的主线起点在 BRQ 记录 SRAM，候选路径经过主 FTB 写旁路读键，终点仍在 FTB SRAM。
+
+PMU 的最差路径从 dispatch 槽有效位到后端停顿计数 `SLOT_BE` 的输出位。按 dispatch 所见的 flush 和分支解析广播限定被杀槽以后，该路径多一级、slack 减少 0.01 ns。本轮保留准确计数；后续若需收短此链，可并行计算各槽的停顿前缀，再汇总槽数。
+
+FTQ 改为单块 PC 记录，删除双块的第二基址、长度和选择逻辑，综合面积由 355,433 降至 270,809（−23.8%）。主线最差路径为 PRF 查询索引输入到 next-PC 输出；候选最差路径在寄存器之间，经过 `bpu_ptr_unused[4]`，映射端点为 `_649112_` → `_649461_`。该模块 WNS 退化 0.11 ns，原先的输入到输出路径也不再代表最差路径。采用单块结构以减少前端存储与选择逻辑；后续优先检查写索引回退计算和分发扇出。报告能确认端点及经过的指针位，尚未将每一级差值归因至具体 RTL 表达式。
