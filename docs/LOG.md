@@ -10,6 +10,9 @@
 
 | 日期 | 仓库 / 分支 | commit | 做了什么 | 验证 | 结论 |
 |---|---|---|---|---|---|
+| 2026-11-29 | 总仓库 exp/fe-2ahead | 本行所在提交 | 固定两份子模块并更新交接记录与 PMU 文档 | 核对 26 窗、boot 与 DC 队列报告 | 探索分支 |
+| 2026-11-29 | trace-model exp/fe-2ahead | ca04eca | 修复 AMO 和未对齐 load 的确认前递值 | 26/26 窗 PT、UP 对齐 | 探索分支 |
+| 2026-11-29 | rtl rtl/fe-2ahead | 87773ae | 修正 PMU 分支误预测和 dispatch 冲刷事件 | 26 窗 RTL 功能核对零差异，PMU 全序列待验 | 探索分支 |
 | 2026-11-28 | 总仓库 `main` | 本行所在提交 | **合入 EXP-073（后端五墙合一时序切分）**：更新 `trace-model`（`c988e43`）与 `rtl`（`b753928`）指针，新增 `EXP-073-iss-rr-5walls.md`，更新 `MAIN_RECORDS` / `EXPLORATION` / `LOG` / `TODO` / `README` | `doc_lint.py` 0 错；两子仓本地全套功能与等价门禁全通（PPA/SPEC 留待统一重跑） | 功能对齐闭环合入并推送 |
 | 2026-11-28 | rtl `main` | `b753928`（合自 `rtl/iss-rr`） | **合入 EXP-073 后端五墙合一**：插入 `iss_rr_reg`、L1 推测唤醒 `lf=7`（256×2b 预测 + 14 路 `lsu2iss_wake` + ALU 孙代 1 拍取消）、WBP v2 + 预寄存最低优先级 SC、`fp_fma_core` 4 拍（`FP_FMA_LAT=4`）、`exu_iter_ctl wb_in2`、Wall #4/#5、`SYNTH_TSMC28_SRAM`、更新 9 份模块文档、`05-module-tracker` 与 `ref_cycles{,_nopf}.txt` | `lint_chip/soc` 0 / `lint.sh` 0 新增；4 项单测全通；`SOC_FM=1 SOC_SVA=1 SOC_XINIT_UNIQUE=1 fm_gate 77/77`（0 周期差）；`fuzz --strict 50/50` | 与模型 77/77 逐拍全等 |
 | 2026-11-28 | trace-model `main` | `c988e43`（合自 `exp/iss-rr`） | **合入 EXP-073 后端五墙合一**：固化 `ISS→RR`、`l1_hit_pred` / 14 路 LSU 唤醒、WBP v2 + SC、`CFG_FP_FMA_LAT=5`、`div_wb_in2` + `div/fdiv_spec_mask`，删全部实验开关并重生成 3 份基线与 `PROJECT.md` | `comb_graph` 0 违例、`run_gate 62+62` + `run_gate_c 68` 全通、`linux_check`（`linux_j.bin`）`rv64 login:` 0 oops/panic；大程序 `102,117 / 280,555 / 311,806` | 零开关固化完毕 |

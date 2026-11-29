@@ -1,8 +1,40 @@
-# WIP 交接记录：`fe-2ahead` + 流程/告警/SRAM 清理（2026-11-28 更新）
+# fe-2ahead 分支交接记录
 
-> **状态**：进行中。各仓库都在独立分支上（`main` 未动），基于 `main` `d7100bd`（EXP-073）。A、B、C 第 1 部分、D 已做完并在本地提交；**第 1 节列出的较新 commit 还没有推送**（远端分支停在交接 checkpoint：总仓库 `0715c69`、trace-model `3a84d70`、rtl `4608ddf`）。剩余工作见第 3 节。
+## 2026-11-29 验证与综合结果
 
----
+本轮基于 RTL `aea8efa`、trace-model `8a2d10e`。RTL 提交 `87773ae` 修正分支误预测事件来源及 dispatch 冲刷计数拍位；模型提交 `ca04eca` 修正 LSU 前递值。总仓本次提交固定这两份源码。
+
+### Linux 检查点与复位启动
+
+| 验证项 | 结果与覆盖范围 |
+|---|---|
+| 检查点 s01–s26 | 修复版模型复用 PMU 修复版 RTL 日志。每窗 400 万拍，以 1000 拍为一个区间，对照所有非空 PT、UP 区间的编号、事件数及哈希，含末区间。26/26 相同，RTL 报告的功能模型差异为 0。此次模型重放没有比较 PMU 时间序列。 |
+| s11 首差 | 第 2605509 拍，模型把原子 OR 操作数 1 前递给 load，RTL 前递更新后的 0x10001d。错误值导致第 2605513 拍分支翻转，第 2605518 拍首次出现额外 PT。模型改取 AMO 更新后的数据。 |
+| s14 首差 | 错路径上未对齐的 store 和 load 访问同一地址，模型从对齐字取值时截断返回地址；第 51730 拍 PT 首次分叉。模型按 load 相对 store 的偏移提取确认前递的数据。 |
+| 从复位启动 | 最近一次完整 boot gate 为 FAIL。1.4 亿拍内功能模型核对 125,858,996 条指令通过；PMU 首个 0–500000 拍区间有差异，控制台未到 login。仍需用本次版本验证复位启动及 PMU 序列。 |
+| 裸机周期门禁 | jump 上修复前后逐项结果一致。对仓库记录的周期基线，普通组通过 16/62，C 组通过 17/68。基线差异原因待查。 |
+
+集群证据在 `/nfs_global/S/houruyao/nightly_fe2ah/linux/`。其中 `boot/summary.txt` 是复位门禁，`pmufix_20261129_121006/` 保存 RTL 日志、二进制摘要和首次分叉采样。该目录的旧 summary 对应修复前模型；本次模型结果在 jump 的 `/tmp/fe2pmu.vdJEDH/windows/checked/`，逐窗核对脚本为同级 `verify3.py`。
+
+### 2 GHz 综合
+
+RTL 快照 `aea8efa`，DC compile_ultra、TSMC 28nm 真实 SRAM，时钟周期 0.50 ns、不确定度 0.03 ns、I/O 延迟 0.05 ns。下表取各模块最大延迟报告的最差 setup 路径。
+
+| 模块 | Slack (ns) | 起点 → 终点 |
+|---|---:|---|
+| front_top | −0.70 | BPU 恢复 SRAM → spec_q.ex_fh |
+| bpu | −0.67 | 恢复 SRAM → spec_q.ex_fh |
+| icache | −0.65 | ctl.req_valid → FDIP 队列 VA |
+| mem_top | −1.16 | LLC valid SRAM → Bingo 队列计数器 |
+| back_top | −0.70 | LSU STQ 第 47 项 wbp → ROB trap_val_q[62] |
+
+截至集群时间 14:34，这五项均以 rc=0 结束；eda-04 正在跑 rob，后续为 exu；eda-05 正在跑 isu，后续为 lsu。Yosys + PrimeTime 快速综合 13/13 正常退出。DC 路径报告在 `/nfs_global/S/houruyao/nightly_fe2ah/out/t3_<模块>/timing_max.rpt`，作业状态在同目录的 `logs/q_*.log`。
+
+前端优化尚处于设计阶段。BPU 可先并行计算 RF 恢复候选和 rep_ok，最后选择折叠历史结果；ICache 可提前计算跨行 VA，再将 FDIP 的 Block B 与 S2 查重并行化，保留满队列驱逐、同拍 clear 和双入队顺序。两项都需复查逐拍行为及 front_top 时序。
+
+## 2026-11-28 交接快照
+
+以下提交索引和排期为上一轮记录。
 
 ## 1. 仓库、分支与 Commit 索引
 
