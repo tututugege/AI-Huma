@@ -46,7 +46,7 @@ BPU 用单套 uFTB、主 FTB、ExBlockTage 和 ITT 做三块前瞻预测。uFTB 
 
 ## 后续前端时序优化
 
-以上提交和回归数据对应 EXP-074 首轮合入。后续集成候选基于总仓 `e29e075`，采用 `topRasSlot` 的累计方案，对应 RTL `3981436`、trace model `f2ff40a`、功能模型 `59e3afa`。
+以上提交和回归数据对应 EXP-074 首轮合入。后续集成候选基于总仓 `e29e075`，采用 `topRasSlot` 的累计方案，对应 RTL `3981436`、trace model `af2dc61`（时序实现 `f2ff40a`，另更新裸机周期表）、功能模型 `59e3afa`。
 
 | 部位 | 候选实现 |
 |---|---|
@@ -58,7 +58,7 @@ BPU 用单套 uFTB、主 FTB、ExBlockTage 和 ITT 做三块前瞻预测。uFTB 
 | BRQ 记录预读 | 弹出后有旧项时选原队列第二项，否则选择当前拍第一条有效的分支提交。记录 SRAM 的地址可直接由下一队头生成。 |
 | 投机 RAS | S1 将 checkpoint 写指针译为 64 位独热写槽，供 S2 的 override 压栈使用。正常压栈、修正压栈和 refetch 恢复分别更新。 |
 
-在 0.50 ns 约束下，`front_top` 实验版快综 WNS 从原始基线的 −1.80 ns 改善到 −1.49 ns。单独加入 RAS 写槽译码时，主 FTB1 Q 到物理 RAS 的定向 slack 从 −1.53 ns 改善到 −1.46 ns。集成候选的 `topRasRelease` 快综 WNS 为 **−1.48 ns**，总面积 2,615,683，首差路径终点仍在主 FTB1 SRAM bank 1。2 GHz 仍未闭合。累计方案尚无单独的全量 SPEC 实测。
+在 0.50 ns 约束下，`front_top` 实验版快综 WNS 从原始基线的 −1.80 ns 改善到 −1.49 ns。单独加入 RAS 写槽译码时，主 FTB1 Q 到物理 RAS 的定向 slack 从 −1.53 ns 改善到 −1.46 ns。集成候选的 `topRasRelease` 快综 WNS 为 **−1.48 ns**，总面积 2,615,683，首差路径终点仍在主 FTB1 SRAM bank 1。2 GHz 仍未闭合。
 
 ### 集成候选验证
 
@@ -67,6 +67,7 @@ BPU 用单套 uFTB、主 FTB、ExBlockTage 和 ITT 做三块前瞻预测。uFTB 
 | Linux 检查点 s01–s26 | **26/26 通过**。每窗 400 万拍，PT 和 UP 按 1000 拍分桶。用原始日志复核了各窗完整比较区间，均未发现首差。RTL 的功能模型对照无差异。 |
 | Linux 短启动 | **通过**。从复位运行 **50 万拍**，比较了 1 个完整 PMU 区间，一级事件一致。功能模型核对 1,817,260 条指令。窗口回归使用恢复后的拍位比较指纹，PMU 时间序列由短启动单独核对。 |
 | 裸机同镜像对照 | 普通、定向和大型程序共 77 项，RVC 68 项。RTL 和 trace model 的周期数与退休数逐项一致，功能模型检查通过。RTL 提交更新了 `scripts/ref_cycles.txt`，重跑 77/77 通过。 |
-| trace model 旧周期表 | 默认 52/62，关闭预取 52/62，RVC 57/68。剩余差异分别为 10、10、11 项。候选提交 `f2ff40a` 尚未更新 trace model 的周期表。 |
+| trace model 裸机周期门禁 | 依据同镜像对照更新周期表后，默认 **62/62**、关闭预取 **62/62**、RVC **68/68** 全部通过。 |
+| SPEC06 INT | **386/386** 个点成功并生成 PMU 文件。相对首轮 EXP-074，12 个程序的 IPC 比几何平均为 **+0.031%**。按各点实测退休数计算 CPI，两版在 1000 万条指令停止边界上的退休数最多相差 7 条。 |
 
-Linux 原始报告和二进制摘要见集群 `/nfs_global/S/houruyao/fe_int1129_ras/release/` 下的 `linux/`、`short/summary.txt` 和 `bin/SHA256SUMS`。快综报告见 `/nfs_global/S/houruyao/fe_time_1129a/topRasRelease/out/`。裸机日志见 jump 上的 `~/AI-Huma-fe-int1129/gates/`，包括 `paired_release.log`、`fm2.log`、`normal2.log`、`nopf2.log`、`rvc2.log`。1.4 亿拍完整启动纳入长回归。
+Linux 原始报告和二进制摘要见集群 `/nfs_global/S/houruyao/fe_int1129_ras/release/` 下的 `linux/`、`short/summary.txt` 和 `bin/SHA256SUMS`。快综报告见 `/nfs_global/S/houruyao/fe_time_1129a/topRasRelease/out/`。裸机日志见 jump 上的 `~/AI-Huma-fe-int1129/gates/`，包括 `paired_release.log`、`fm2.log`、`normal3.log`、`nopf3.log`、`rvc3.log`。SPEC 逐点数据及结果见 `/nfs_global/S/houruyao/spec06_rv64gc/tm/res_f2ff40a_386/` 的 `comparison.csv` 和各程序目录。1.4 亿拍完整启动纳入长回归。
