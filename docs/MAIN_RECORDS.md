@@ -10,6 +10,7 @@
 
 | 日期 | 版本（总仓库 / function-model / trace-model / rtl） | 正确性 | dhrystone 周期 (IPC) | coremark 周期 (IPC) | memory-stress-small 周期 (IPC) | RTL 周期 | 综合（工具 / 频率 / 面积 / WNS） | 说明 |
 |---|---|---|---|---|---|---|---|---|
+| 2026-11-30 | 本行所在提交 / 未动（`59e3afa`）/ `954c652` / `e11e9de` | TM：`comb_graph` 0 违例、`run_gate` 62/62、关预取 62/62、`run_gate_c` 68/68、`linux_check` `rv64 login:`；RTL：`gen_cfg` 169 常量 0 差、`lint_chip`/`lint_soc` 0、strict+SVA `fm_gate` **77/77**、`-DSYNTHESIS+XINIT+RAND_INIT` `fm_gate` **77/77**、`riscv-tests` **152/152**、`soc_gate` **11/11**；集群 8 线程 `core_tb` **Linux 26/26 窗 PT/UP 全等（0 FM 差）** | 103,290 (2.501)，+1.99% | 291,324 (2.169)，+2.60% | 317,271 (3.305)，+1.75% | 与 `trace-model` **0 差（77/77）** | Tier 1（0.50 ns / 真 SRAM）：`front_top` `2.553 mm²` / WNS `−1.38 ns`（TNS `−19.8%`）、`dcache` `4.394 mm²` / WNS `−1.19 ns`（`+0.27 ns`, −7 级）、`axi_subsys` `19.270 mm²` / WNS `−2.54 ns`（**TNS `−66.5%`**）；DC 2 GHz 异步收尾中，详见 [TIMING](TIMING.md) 与 [09-synthesis-report.md](../rtl/docs/09-synthesis-report.md) §24 | **[EXP-075](exp/EXP-075-fe-mem-timing.md)（前端 `fe_mega` + 存储子系统 `mem_top` v2 时序优化）**：BPU 训练写 T2 流水 + L0 ITLB/PTW 寄存 + `inst_fifo` 队首寄存 + Sv39 窄 PC；LLC `tw_q`/`lk_*_q` 读写全寄存 + Victim/MSHR 解耦 + DCache 并行 popcount/CAM 去重/MSHR AXI 解耦。SPEC06 INT 386/386（PMU=1）：2 GHz Geomean IPC **`2.015991`（−0.557%）**、1 GHz **`2.243641`（−0.786%）** |
 | 2026-11-29 | 本行所在提交 / `59e3afa` / `af2dc61` / `3981436` | RTL 77/77，模型 62/62、关预取 62/62、RVC 68/68；Linux 26/26 PT/UP 通过，短启动一级 PMU 一致 | 101,277（2.551），0% | 283,942（2.225），−0.63% | 311,812（3.363），0% | 145 个普通及 RVC 同镜像用例周期与模型一致 | Tier 1 front_top，2 GHz，面积 2,615,683，WNS −1.48 ns | [EXP-074 后续前端优化](exp/EXP-074-fe-2ahead.md)，SPEC06 INT 386/386，PMU 开启，IPC 几何平均 +0.031% |
 | 2026-11-29 | 本行所在提交 / `59e3afa` / `e2674ea` / `bd59ecd` | RTL 77/77 周期与参考相同；模型 62/62、关预取 62/62、RVC 68/68；Linux 26/26 全区间 PT/UP 与 RTL 功能核对通过；全仓 lint、等价和 PMU 单测通过 | 101,277（2.551），−0.82% | 285,752（2.211），+1.85% | 311,812（3.363），+0.002% | 77 个程序逐条功能核对通过 | 2 GHz 快速综合，BPU WNS −1.71 ns，ICache −1.32 ns；详见 [TIMING](TIMING.md) | [EXP-074](exp/EXP-074-fe-2ahead.md)，SPEC06 INT 386 点，开启 PMU，IPC 几何平均 +0.48% |
 | 2026-11-28 | 本行所在提交 / 未动（`c2dce72`）/ `c988e43` / `b753928` | RTL 77/77 SVA+X-init + Fuzz 50/50 strict + 原语/门控/FPU/DIV 单测全通 + TM `62+62+68` + Linux `login:` | 102,117 (2.530)，+8.93% | 280,555 (2.252)，+4.80% | 311,806 (3.363)，+0.43% | 与 `trace-model` **0 差（77/77）** | 未重跑（已去除 `SRAM_BLACKBOX` 统一 `SYNTH_TSMC28_SRAM`；留待前后端关键路径统一重跑） | **合入 EXP-073（后端五墙合一时序切分：`ISS→RR` + L1 推测唤醒 `lf=7` + WBP v2 + FMA 4 拍 + Dispatch/IQ/LSU 切链）**：先合入功能对齐基线，集群 DC/SPEC/Linux 26 窗留待统一关键路径测试；详见 [EXP-073](exp/EXP-073-iss-rr-5walls.md) |
@@ -68,6 +69,18 @@
 单套三块前瞻 BPU 和 64 KiB 两级 VIPT ICache 成为默认前端；模型补齐 AMO 及未对齐错路 load 的前递，RTL 修正误预测和冲刷恢复计数。完整 Linux 旧日志已还原登录提示符；修复后从复位启动的全程 PMU 比对留在每晚回归。SPEC 相对 EXP-073 的范围为 perlbench +4.54% 至 xalancbmk −2.34%。FTQ 面积减少 23.8%，WNS 退化 0.11 ns；PMU 槽统计 WNS 退化 0.01 ns。快速综合时序与实验条件见 [TIMING](TIMING.md)。
 
 ## 变化
+
+### 2026-11-30 EXP-075 前端 `fe_mega` 与存储子系统 `mem_top` v2 时序优化
+
+- **配置变化**：`trace-model/include/config.h` 与 `rtl/common/ttg_cfg_pkg.sv` 零变化（`gen_cfg.sh` 导出 169 常量，0 差异，无任何实验开关残留）。
+- **设计改动**：
+  1. **前端 `front_top`（`fe_mega`）**：主 FTB1 / ExTAGE / ITT 训练写流水化至 T2（`wb_*_q` 纯 FF 驱动 SRAM 写口及读写银行仲裁，同步 `BPU_pipe.h` / `BpuFtb.h`）；`bpu_eval`/`bpu_spec` 预计算恢复历史候选并瘦身 `bpu_ftb_brq`/`bpu_pdq`；`icache_itlb` 增设 1 项 L0 ITLB 并对 PTW 响应打一拍寄存，`icache_fdip` 切链，`icache_ctl` 与 `icache_top.cpp` 同步空闲冲刷抑制无效 DCache probe；`inst_fifo` 新增队首预取寄存器消除 16:1 宽读直连预译码；前端 PC/target 位宽收窄至 Sv39 有效位。
+  2. **存储子系统 `mem_top`（v2）**：`axi_llc_tables` 将全部 6 组 SRAM 读提前至 `p1_q` + `p2_q` 两级写旁路寄存为纯 FF `lk_*_q` 并增设 1 拍写流水寄存器 `tw_q`（0 周期差）；`axi_llc_wport` 将 `ctx_*` 改为纯 FF 输出并删 `vwait_s2`；`axi_llc_mshr`/`mshr_ent`/`core` 解耦 `u_victim` Stage 2 响应对 `u_wsched`/`u_refill` 的串联（同步 `AXI_LLC.cpp`）；`dcache_s2_ld/st` 换用并行 6-bit 前缀 `ttg_popcount`，`dcache_mshr_alloc` 复用 `exist_oh` 删重复 48×26b CAM，`dcache_mshr`/`dcache_wb` 解耦 AXI 发射与 Stage 2 组合链（同步 `MSHR.cpp`/`WriteBuffer.cpp`）；`dcache_pf_berti_hist` 与 `axi_ic_stage` 压缩组合深度。
+- **验证范围**：
+  - **跑了**：`trace-model` `comb_graph.py --check`（22 模块 43 阶段 0 隐患）、`run_gate` 62/62 + `PF_ENABLE=0` 62/62 + `run_gate_c` 68/68（新基线）、`linux_check.sh`（`linux_j.bin` 到 `rv64 login:` 0 oops/panic）、SPEC06 INT 386/386（`PMU=1`：2 GHz **`2.015991` / −0.557%**，1 GHz **`2.243641` / −0.786%**）；`rtl` `gen_cfg.sh` 0 差、`lint_chip`/`lint_soc` 0、strict+SVA `fm_gate` **77/77（0 周期差）**、`-DSYNTHESIS+XINIT+RAND_INIT` `fm_gate` **77/77**、`riscv-tests` **152/152**、`soc_gate` **11/11**、集群 8 线程 `core_tb` Linux 26 窗 **26/26 PASS（PT/UP 100% 全等，0 FM 差）**、Tier 1（0.50 ns / 真 SRAM）`front_top`/`dcache`/`axi_subsys` 全量对照；更新 10 份 RTL 模块文档、`05-module-tracker.md` 与 `09-synthesis-report.md` §24。
+  - **异步收尾中**：`eda-05` `front_top` 2 GHz DC（HSVT 阶段已达 `−0.67 ns` / `2.391 mm²`）、`eda-04` `mem_top` 2 GHz DC、`eda-08` 140M 周期 Linux 完整启动（已过 45M 拍），落盘后补入 `TIMING.md` / `EXP-075`。
+- **已知回退**：2 GHz SPEC06 仅 `429.mcf`（`−1.54%`）与 `471.omnetpp`（`−1.22%`）受 `dcache_mshr` AXI 解耦 +1 拍影响略超 1%，总体 12 项几何平均仅 `−0.557%`（稳居 `−1.0%` 门禁内）。
+- **对应记录**：[EXP-075](exp/EXP-075-fe-mem-timing.md)、[TIMING.md](TIMING.md)、[09-synthesis-report.md](../rtl/docs/09-synthesis-report.md) §24、[LOG.md](LOG.md) 2026-11-30（`954c652`, `e11e9de`）。
 
 ### 2026-11-28 EXP-073 后端五墙合一时序切分（`ISS→RR` + L1 推测唤醒 + WBP v2 + FMA 4 拍 + Dispatch/IQ/LSU 切链）
 
