@@ -1,5 +1,22 @@
 # 时序计分板
 
+## EXP-075 前端 `fe_mega` 与存储子系统 `mem_top` v2 时序优化
+
+采用与 EXP-074 相同的 TSMC 28nm 真实 SRAM 宏、0.50 ns 时钟、0.03 ns 时钟不确定度、0.05 ns I/O 延迟口径（详情见 [EXP-075](exp/EXP-075-fe-mem-timing.md)）。
+
+### Tier 1（Yosys LVT + 真实 SRAM + PrimeTime STA）对照
+
+| 模块 | EXP-074 基线 (`3981436`) | EXP-075 候选 | 逻辑级数变化 | TNS 变化 | 逻辑+FF 面积变化 |
+|---|---:|---:|---:|---:|---:|
+| `front_top` | −1.48 ns | **−1.38 ns (+0.10)** | 44 → **40** | −102,333 → **−82,100 (−19.8%)** | 988.2k → **950.3k (−3.8%)** |
+| `front_top` (`fo8`) | −1.59 ns | **−1.36 ns (+0.23)** | 103 → **89** | −111,862 → **−90,805 (−18.8%)** | 1,258.5k → **1,218.7k (−3.2%)** |
+| `dcache` | −1.46 ns | **−1.19 ns (+0.27)** | 55 → **48** | −145,084 → **−121,750 (−16.1%)** | 1,440.9k → 1,441.4k (+0.04%) |
+| `axi_subsys` | −2.76 ns | **−2.54 ns (+0.22)** | 170 → **155** | −374,581 → **−125,479 (−66.5%)** | 1,176.9k → **1,138.6k (−3.3%)** |
+
+- `dcache` 新顶路径已下沉至物理 SRAM bank 地址/使能多路器（`acc_line → u_data_sram`，48 级）。
+- `axi_subsys` 经 `axi_llc_tables` 读提前寄存（`lk_*_q`）+ 写流水（`tw_q`）与 `wport`/`mshr`/`victim` 解耦后，全部 SRAM 读写违例大幅消失，TNS 降幅达 **−66.5%**；剩余 1 条 `155` 级串行链起点在 `u_mshr.g_ent[4].valid_q`。
+- 2 GHz DC（`dc-ultra-fast`, 32 核, 真实 SRAM）：`front_top`（`/nfs_global/S/houruyao/fe_opt_1130/dc_fe_mega_2g/`）HSVT 阶段已达 WNS `−0.67 ns`、面积 `2.392 mm²`（基线全量 `compile_ultra` 为 `−0.70 ns` / `2.435 mm²`）；`mem_top`（`/nfs_global/S/houruyao/mem_opt_1130/dc_mem_v2_2g/`）运行中，落盘后补入最终 `qor.rpt` 数值。
+
 ## EXP-074 单套前瞻 BPU 与 64 KiB ICache
 
 采用 TSMC 28nm 真实 SRAM、0.50 ns 时钟、0.03 ns 时钟不确定度、0.05 ns I/O 延迟。Tier 1 使用 Yosys 映射和 PrimeTime STA，DC 使用 compile_ultra。两套结果分别比较。负 slack 表示当前约束下有 setup 违例。
