@@ -10,6 +10,9 @@
 
 | 日期 | 仓库 / 分支 | commit | 做了什么 | 验证 | 结论 |
 |---|---|---|---|---|---|
+| 2026-11-30 | 总仓库 `main` | 本行所在提交 | **合入 EXP-075（前端 `fe_mega` + 存储子系统 `mem_top` v2 时序优化）**：更新 `trace-model`（`954c652`）与 `rtl`（`e11e9de`）指针，新增 `EXP-075-fe-mem-timing.md`，更新 `MAIN_RECORDS` / `EXPLORATION` / `TIMING` / `TODO` / `LOG` | `doc_lint.py` 0 错；两子仓本机+集群全套回归全通（详见下两行） | 合入本地 `main`（未推送） |
+| 2026-11-30 | `rtl` `main` | `e11e9de`（合自 `rtl/fe-mem-timing`） | **合入 EXP-075 前端 `fe_mega` + 存储 `mem_top` v2**：16 前端 SV（BPU T2 写流水 + L0 ITLB/PTW 寄存 + FDIP 切链 + `inst_fifo` 队首寄存 + Sv39 窄 PC）+ 17 存储 SV（LLC `tw_q`/`lk_*_q` 读写寄存 + `wport`/`mshr`/`victim` 解耦 + DCache 并行 `ttg_popcount`/CAM 去重/MSHR-WB AXI 解耦 + `axi_ic_stage`），更新 `ref_cycles.txt`、10 份模块文档、`05-module-tracker` 与 `09-synthesis-report` §24 | `gen_cfg` 0 差、`lint_chip/soc` 0、strict+SVA `fm_gate 77/77`（0 周期差）、`-DSYNTHESIS/XINIT/RAND_INIT 77/77`、`riscv-tests 152/152`、`soc_gate 11/11`、Linux 26/26 窗 PT/UP 100% 全等；Tier 1 `front_top` WNS `−1.48→−1.38 ns`（TNS `−19.8%`）、`dcache` `−1.46→−1.19 ns`（−7 级）、`axi_subsys` TNS `−66.5%` | 三仓严格对齐，合入 `main` |
+| 2026-11-30 | `trace-model` `main` | `954c652`（合自 `exp/fe-mem-timing`） | **合入 EXP-075 前端 `fe_mega` + 存储 `mem_top` v2 模型对齐**：同步 BPU T2 写流水、ICache 空闲冲刷抑制 probe、AXI_LLC Stage 2 解耦、DCache MSHR/WB AXI 解耦，重生成 3 份基线 CSV 并更新 `docs/PROJECT.md` | `comb_graph` 0 违例、`run_gate 62+62` + `run_gate_c 68` 全通、`linux_check` `rv64 login:`；SPEC06 INT 386/386（PMU=1）2 GHz `2.015991`（`−0.557%`）、1 GHz `2.243641`（`−0.786%`） | 零开关固化，合入 `main` |
 | 2026-11-29 | 总仓库 main | 本行所在提交 | 合入 EXP-074，固定子仓并登记性能、时序与复现证据 | 见 MAIN_RECORDS 和 EXP-074 | 合入 |
 | 2026-11-29 | rtl | bd59ecd | 修复全仓 RTL 风格检查，PMU 测试从事件表推导长度 | 全仓 lint 通过，PMU 随机与变异测试通过 | EXP-074 |
 | 2026-11-29 | trace-model | e2674ea | 记录可复现裸机周期基线的工具链 | 默认、关预取、RVC 三组均与仓库基线相同 | EXP-074 |
