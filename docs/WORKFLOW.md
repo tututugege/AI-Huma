@@ -80,7 +80,7 @@
 3. **rtl 跟模型默认值走**：`make cfg` 生成的 `ttg_cfg_pkg.sv` 与实验时的配置包逐字节相同；`regen_refs.sh` 重生成 `ref_cycles.txt`。
 4. **在提交后的代码上跑第 8.1 节的检查**，不拿实验时的结果代替。
 5. **采纳就删旧开关**：分支里引入的每个开关，另一个取值没人用就写死、删分支、删文档说明（模型和 RTL 同步）。确实要留两种取值的，各自要有回归并在文档里写明谁在测。
-6. **记录和文档**：`MAIN_RECORDS.md`、`LOG.md`、`EXPLORATION.md` 状态、`TODO.md`（做完的删掉）；同一个提交里更新受影响的 README、`GEMINI.md`、skills、模块文档、`ENV_VARS.md` 里过时的说法，跑 `python3 scripts/doc_lint.py`。
+6. **记录和文档**：`MAIN_RECORDS.md`、`LOG.md`、`EXPLORATION.md` 状态、`TODO.md`（做完的删掉）；改了模型时序并跑完 SPEC06 386 点时，同步跑 `trace-model/scripts/pmu/spec_tma_weighted.py` 刷新 `docs/PMU.md` 第 7 节（0 额外仿真时间，约 2 秒）；同一个提交里更新受影响的 README、`GEMINI.md`、skills、模块文档、`ENV_VARS.md` 里过时的说法，跑 `python3 scripts/doc_lint.py`。
 7. **合入**：各子仓库快进合入 `main`，总仓库更新子模块指针。
 
 文档每月全面审查一次（大改动后加一次）：过时的状态词、已删的开关和名字、失效的链接和命令、文档之间数字不一致、新功能没文档。结果每个仓库在 LOG 记一行。
@@ -138,7 +138,7 @@
 | 结构改动的等价检查 | 改写了组合逻辑结构 | 形式证明，或新旧并排随机对比（7.1 第 3 步） |
 | Linux 26 窗（`linux_segments_cmp.sh`） | 改了 RTL 或模型时序 | RTL 与模型 PT / UP 指纹全等、逐条检查 0 不一致；服务器上各窗并行 |
 | 快速综合（Tier 1，按模块） | 改了 RTL 逻辑 | 只综合改到的模块（由 `git diff` 和模块文档开头的 `rtl:` 文件列表确定），不跑 `front_top` / `back_top` 这类大顶层（一次几十分钟到一小时以上）；和 `docs/TIMING.md` 计分板上的上一次比 |
-| SPEC06 386 点（`PMU=1`） | 改了 trace-model 时序 | 合入前跑完，结果进 `MAIN_RECORDS.md` |
+| SPEC06 386 点（`PMU=1`） | 改了 trace-model 时序 | 合入前跑完，分数进 `MAIN_RECORDS.md`；顺手跑 `trace-model/scripts/pmu/spec_tma_weighted.py --strict` 刷新 `docs/PMU.md` 第 7 节（`doc_lint.py` 自动检查是否滞后） |
 
 **时序退化不拦合入，但必须说清楚**：快速综合的 WNS 或逻辑级数比上一次差了，提交说明、`MAIN_RECORDS.md` 和 `docs/TIMING.md` 里写明是哪个新加的机制带来的、新的最差路径从哪到哪、打算怎么收（或为什么接受）。没有对应机制的退化（重构、清理、改名却变差）不能合入，先查清楚。面积暂不作为门槛。只删代码、改名、不改结构的改动可以不跑快速综合，提交说明写明。
 

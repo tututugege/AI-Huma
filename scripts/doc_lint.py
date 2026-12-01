@@ -7,6 +7,7 @@ Checks:
      docs/exp/EXP-*.md and rtl/docs/modules/). A line is skipped when it says the name is gone (HISTORICAL_NOTE_RE),
      and so is every line under a heading that does (e.g. the "已删除" sections of trace-model/docs/ENV_VARS.md).
   3. Oversized living docs (> 450 lines) that may need splitting/archiving
+  4. TMA freshness: docs/PMU.md §7 EXP-xxx must match the latest SPEC06 386-point EXP-xxx in docs/MAIN_RECORDS.md
 Not checked: paths and names inside `code spans` (only the explicit STALE_PATTERNS below), counts, section numbers.
 """
 import os
@@ -92,6 +93,57 @@ def collect_md():
     return files
 
 
+def check_tma_freshness():
+    """Ensure docs/PMU.md §7 tracks the latest SPEC06 386-point EXP recorded in docs/MAIN_RECORDS.md."""
+    mr_path = os.path.join(ROOT, "docs/MAIN_RECORDS.md")
+    pmu_path = os.path.join(ROOT, "docs/PMU.md")
+    if not (os.path.isfile(mr_path) and os.path.isfile(pmu_path)):
+        return None
+
+    latest_spec_exp = None
+    in_table = False
+    with open(mr_path, encoding="utf-8", errors="ignore") as fp:
+        for line in fp:
+            if line.startswith("## 记录"):
+                in_table = True
+                continue
+            if in_table and line.startswith("## "):
+                break
+            if in_table and line.startswith("| 20"):
+                # Match rows that ran full SPEC06 386-point evaluation and cite an EXP-xxx
+                if re.search(r"SPEC06.*386", line):
+                    m = re.search(r"\b(EXP-\d+)\b", line)
+                    if m:
+                        latest_spec_exp = m.group(1)
+                        break
+
+    if not latest_spec_exp:
+        return None
+
+    pmu_sec7_exp = None
+    in_sec7 = False
+    with open(pmu_path, encoding="utf-8", errors="ignore") as fp:
+        for line in fp:
+            if line.startswith("## 7."):
+                in_sec7 = True
+                continue
+            if in_sec7 and line.startswith("## "):
+                break
+            if in_sec7:
+                m = re.search(r"\b(EXP-\d+)\b", line)
+                if m:
+                    pmu_sec7_exp = m.group(1)
+                    break
+
+    if pmu_sec7_exp != latest_spec_exp:
+        return (
+            f"docs/PMU.md §7 ({pmu_sec7_exp or 'none'}) lags latest SPEC06 386 record "
+            f"in docs/MAIN_RECORDS.md ({latest_spec_exp}); refresh with "
+            f"trace-model/scripts/pmu/spec_tma_weighted.py --strict"
+        )
+    return None
+
+
 def main():
     broken = []
     stale = []
@@ -134,6 +186,8 @@ def main():
         if rel not in EXEMPT_STALE and not EXEMPT_STALE_RE.match(rel) and len(lines) > 450:
             oversized.append((rel, len(lines)))
 
+    tma_err = check_tma_freshness()
+
     print(f"doc_lint: scanned {len(collect_md())} living markdown files")
     if broken:
         print(f"\n[BROKEN LINKS] ({len(broken)}):")
@@ -143,13 +197,15 @@ def main():
         print(f"\n[STALE KEYWORDS] ({len(stale)}):")
         for rel, idx, msg in stale[:80]:
             print(f"  {rel}:{idx} -> {msg}")
+    if tma_err:
+        print(f"\n[STALE TMA]:\n  {tma_err}")
     if oversized:
         print(f"\n[OVERSIZED LIVING DOCS >450 lines] ({len(oversized)}):")
         for rel, n in oversized:
             print(f"  {rel}: {n} lines")
 
-    if not broken and not stale:
-        print("doc_lint: OK (0 broken links, 0 stale keywords)")
+    if not broken and not stale and not tma_err:
+        print("doc_lint: OK (0 broken links, 0 stale keywords, TMA up-to-date)")
         return 0
     return 1
 
