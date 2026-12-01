@@ -53,7 +53,7 @@ Host eda-*
 | `lin38/a.out` | 静态 function-model（切检查点时必须显式传 `--image <img.bin>`） |
 | `tools/oss-cad-suite/` | Yosys + yosys-slang |
 | `tools/spike/bin/{spike,fm_spike64}` | 静态 Spike 和带 `--diff` 的 function-model |
-| `fast_ppa_eval/`、`dc28_*/`、`tsmc28_sram_db/` | 快速 PPA 基线、DC 工作区、TSMC28 SRAM 库（不拷离集群） |
+| `fast_ppa_eval/`、`smic12_sram_db/`（旧归档 `dc28_*/`、`tsmc28_sram_db/`） | 快速 PPA 基线（默认 SMIC 12nm）、SMIC12 SRAM 库（不拷离集群） |
 | `rv32imab_ckpt*/` | 旧 rv32 检查点（`rv32-legacy` 用） |
 
 结果写回 NFS，不留在节点 `/tmp`（节点重启会清空）。
@@ -95,7 +95,11 @@ ssh login-inband 'cd /nfs_global/S/houruyao/spec06_rv64gc/tm && find res_<tag> -
 - **Linux 26 窗**：`rtl/scripts/linux_segments_cmp.sh <core_tb> <模拟器> <检查点目录> <输出目录>`，`SEGS="s03 s07"` 选窗；RTL 与模型都要传 `DS3_CONFIG`、各自独立的 `DS3_OUT`。`core_tb` 可用 `SOC_TB_MAX_INSTS=<N>` 按提交指令数停机。
 - **完整 Linux**：`rtl/scripts/linux_gate.sh`（8 线程静态 `core_tb`）。
 - **Yosys**（`eda` 上）：`export PATH=/nfs_global/S/houruyao/tools/oss-cad-suite/bin:$PATH`，`SLANG=/nfs_global/S/houruyao/tools/oss-cad-suite/share/yosys/plugins/slang.so`。
-- **DC / PrimeTime**：`source /eda-tools/modulefiles/init.sh && export PATH="/eda-tools/synopsys/syn/W-2024.09-SP2/bin:/eda-tools/synopsys/prime/W-2024.09-SP2/bin:$PATH"`；TSMC 28nm HPC+ 库在 `/eda-tools/pdk/TSMC28/`。快速 PPA 统一入口 `rtl/scripts/fast_ppa.sh --tier 0|1|2a|2b --mod <模块> --host eda-XX`。
+- **DC / PrimeTime（默认 SMIC 12nm 9T）**：`source /eda-tools/modulefiles/init.sh && export PATH="/eda-tools/synopsys/syn/W-2024.09-SP2/bin:/eda-tools/synopsys/prime/W-2024.09-SP2/bin:$PATH"`；默认工艺库为 **SMIC 12nm 9T**（2026 Q2 PDK，角 `ssg_v0p72_-40c_ccs`，标准组合 `RVT + LVT`，可选 `SMIC12_ULVT=1`）：
+  - DC/PT `.db` 目录：`/share/personal/S/sunfengye/smic12/SMIC12_PDK/2026_Q2/9T_std_cell/`（`scc12nsfe_90sdb_9tc20_{rvt,lvt,ulvt}_ssg_v0p72_-40c_ccs.db`）；
+  - Yosys Tier 1 精简 NLDM `.lib`：`/nfs_global/S/houruyao/fast_ppa_eval/smic12_lib/scc12nsfe_90sdb_9tc20_lvt_ssg_v0p72_-40c_nldm.lib`（源自 `/share/personal/S/chengshuyao/SMIC12_PDK/2026_Q2/9T_std_cell/SCC12NSFE_90SDB_9TC20_LVT_V1P0F/Liberty/0.8v/`，剥离 CCS 波形供 Yosys/ABC 映射，PrimeTime 仍直接读原版完整 CCS `.db`）；
+  - SMIC 12nm VMC 内存编译器文档与配置：`/share/personal/S/sunfengye/smic12/memory-compiler-guide/`（引擎 `/eda-tools/software/synopsys/embedit/W-2024.09-SP1/bin/vmc`，1RW 库 `/eda-tools/synopsys/MemoryCompiler/SMIC12SFE/memory/v-comp_sm12n0c41p11sadcl02ms/v-comp_sm12n0c41p11sadcl02ms`）；
+  - 快速 PPA 统一入口：`rtl/scripts/fast_ppa.sh --tier 0|1|2a|2b --mod <模块> --host eda-XX`（已默认使用 SMIC 12nm，不再默认 TSMC 28nm）。
 - 同一节点上综合不和 Verilator 编译 / 仿真同时跑；综合最多 2 个并行，大模块一次 1 个（WORKFLOW 7.5）。
 
 ## 6. 每晚回归
