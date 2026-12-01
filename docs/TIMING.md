@@ -28,7 +28,18 @@
 
 - `dcache` 新顶路径已下沉至物理 SRAM bank 地址/使能多路器（`acc_line → u_data_sram`，48 级）。
 - `axi_subsys` 经 `axi_llc_tables` 读提前寄存（`lk_*_q`）+ 写流水（`tw_q`）与 `wport`/`mshr`/`victim` 解耦后，全部 SRAM 读写违例大幅消失，TNS 降幅达 **−66.5%**；剩余 1 条 `155` 级串行链起点在 `u_mshr.g_ent[4].valid_q`。
-- 2 GHz DC（`dc-ultra-fast`, 32 核, 真实 SRAM）：`front_top`（`/nfs_global/S/houruyao/fe_opt_1130/dc_fe_mega_2g/`）HSVT 阶段已达 WNS `−0.67 ns`、面积 `2.392 mm²`（基线全量 `compile_ultra` 为 `−0.70 ns` / `2.435 mm²`）；`mem_top`（`/nfs_global/S/houruyao/mem_opt_1130/dc_mem_v2_2g/`）运行中，落盘后补入最终 `qor.rpt` 数值。
+
+### DC 2 GHz 真实 SRAM 实测（`dc-ultra-fast`, 32 核, `0.50 ns / 0.03 ns / 0.05 ns`）
+
+对照组为 EXP-074 全量 `compile_ultra` 基线（`/nfs_global/S/houruyao/nightly_fe2ah/out/t3_<模块>/`）；EXP-075 报告目录为 `/nfs_global/S/houruyao/fe_opt_1130/dc_fe_mega_2g/` 与 `/nfs_global/S/houruyao/mem_opt_1130/dc_mem_v2_2g/`。
+
+| 模块 | 基线 WNS / CPL / TNS / 面积 | EXP-075 WNS / CPL / 级数 / TNS / 面积 | 新顶路径（reg→reg） |
+|---|---|---|---|
+| **`front_top`** | `−0.70 ns` / `1.15 ns` / `−55,487` / `2.435 mm²` | **`−0.68 ns` (+0.02)** / **`1.08 ns`** / `75` 级 / **`−54,930`** / **`2.391 mm²` (−1.81%)** | `inst_fifo/head_q → u_pd/pd_ras_val_q`（BPU 写口与 ICache 均已退出前十） |
+| **`mem_top`** | `−1.16 ns` / `1.61 ns` / `−230,530` / `22.783 mm²` | **`−0.68 ns` (+0.48)** / **`1.13 ns`** / **`35` 级** / **`−147,980` (−35.8%)** / `23.007 mm²` | `dcache/u_pf/u_hist → srch_r_uniq_q` & `u_llc/u_lookup → u_bingo/u_agt`（LLC SRAM 与 DCache MSHR/S2 均已退出前十） |
+| **`back_top`**（待下轮） | `−0.70 ns` / `1.15 ns` / `59` 级 / `−76,262` / `2.668 mm²` | 本轮未改（下轮目标） | `u_lsu/u_stq[47].wbp → u_rob/trap_val_q[62]`（9/10）与 `u_lsu/pl2b_q → l1_hit_pred_q`（1/10） |
+
+本轮后前/后/存三大子系统在 2 GHz 真实 SRAM DC 下全面齐平于 **`−0.68 ~ −0.70 ns`（`~833–847 MHz`）**，`mem_top` 由全核最大短板（`~602 MHz`）跃升 **+40.7%**。
 
 ## EXP-074 单套前瞻 BPU 与 64 KiB ICache
 
