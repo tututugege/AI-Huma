@@ -1,5 +1,23 @@
 # 时序计分板
 
+## EXP-077 LSU Store Sets（512 项 + 4-bit 置信度）+ Post-DTLB 32 位 PA 检查（SMIC 12nm 9T 新默认工艺）
+
+自本轮起默认工艺由 TSMC 28nm 切换为 **SMIC 12nm 9T**（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，标准 `RVT + LVT`，`0.50 ns` 时钟、`0.03 ns` 不确定度、`0.05 ns` I/O 延迟，全部 `PT_LINK_STATUS=1`，详情见 [EXP-077](exp/EXP-077-lsu-store-sets-pa-check.md)）。
+
+### SMIC 12nm Tier 1（Yosys SMIC12 LVT + PrimeTime CCS STA）同工艺新旧对照
+
+报告目录：`/nfs_global/S/houruyao/fast_ppa_eval/smic12_{main_base,storeset}/t1_<模块>/`。
+
+| 模块 | 版本 | 逻辑级数 | Critical Path (`ns`) | WNS (`ns`) | TNS (`ns`) | FFs | 总面积 (`µm²`) | 关键变化说明 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| **`lsu`** | `main` 基线 (`0504e5d`) | 60 | 1.81 | −1.38 | −29,888 | 34,773 | 339,132 | SMIC 12nm 9T `0.72V −40°C` 同工艺基线 |
+| **`lsu`** | **`rtl/store-set` (EXP-077)** | **59 (−1)** | **1.80** | **−1.36 (+0.02)** | −42,822 | 45,978 | **403,523 (+64.4k / +19.0%)** | **WNS 无退化反优 `+0.02 ns`**；旧 12b 组合违例检查改为 1 拍寄存 Post-DTLB 32b PA（`sta_chk_q`）缩短顶路径，净增 `+0.064 mm²` 换 SPEC06 386 点 `+3.22%` |
+| **`lp_mdp`** | `rtl/store-set`（独立） | 34 | 1.09 | −0.65 | −5,133 | 8,389 | 41,133 | 512 项 `ssit_ld` + `ssit_st` + 4-bit 置信度，完全退出 `lsu` 顶路径 |
+| **`dispatch`** | `main` 基线 (`0504e5d`) | 33 | 1.16 | −0.73 | −6,056 | 2,272 | 25,718 | SMIC 12nm 同工艺基线 |
+| **`dispatch`** | **`rtl/store-set` (EXP-077)** | 35 | **1.14** | **−0.72 (+0.01)** | −6,173 | 2,296 | **26,165 (+448 / +1.7%)** | 仅增 store 侧 9-bit `dis2lsu_stq_mdp` 透传（+24 FF），零时序退化 |
+
+> **说明**：SMIC 12nm 9T `ssg_v0p72_-40c_ccs`（0.72V 低温反型角 + 9T 高密度库，未开 ULVT）在 Tier 1 下单级门延迟约 `~30 ps/级`（比旧 TSMC 28nm 12T `0.81V 125°C` 的 `~20 ps/级` 更紧），而总面积缩小 **3.1×**（`lsu` 28nm `1,250.8k` → 12nm `403.5k µm²`）；同口径 SMIC 12nm Synopsys DC（`dc-ultra-fast`, `RVT+LVT`）对照完成后将补入本节。
+
 ## EXP-076 三级全真 6T 1RW Cache 层次 + L1D 8-bank 字交错 1RW + 8 项 SWB
 
 采用与 EXP-074/075 相同的 TSMC 28nm HPC+ 真实 1RW SRAM 宏、0.50 ns 时钟、0.03 ns 时钟不确定度、0.05 ns I/O 延迟口径（全片彻底消除 `ttg_sram_1r1w`，全部 `PT_LINK_STATUS=1`，详情见 [EXP-076](exp/EXP-076-l2-l3-hier-and-l1d-1rw.md) 与 [09-synthesis-report.md](../rtl/docs/09-synthesis-report.md) §25）。
