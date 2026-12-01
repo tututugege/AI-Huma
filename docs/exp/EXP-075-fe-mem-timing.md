@@ -39,10 +39,17 @@
 
 - 集群原始报告目录：`/nfs_global/S/houruyao/fe_opt_1130/out/`（前端）与 `/nfs_global/S/houruyao/mem_opt_1130/t1_{base,opt,v2}_{axi_subsys,dcache}/`（存储）。
 
-### 2.2 Synopsys DC 2 GHz（`dc-ultra-fast`, 32 核, 真实 SRAM）
+### 2.2 Synopsys DC 2 GHz（`dc-ultra-fast`, 32 核, 真实 SRAM, `0.50 ns / 0.03 ns / 0.05 ns`）
 
-- `front_top`（`eda-05`，`/nfs_global/S/houruyao/fe_opt_1130/dc_fe_mega_2g/`）：最终 HSVT 阶段收敛至 **WNS `−0.67 ns`**（原全量 `compile_ultra` 基线 `−0.70 ns`）、面积 **`2.392 mm²`**（较基线 `2.435 mm²` 降 **`−43k um² / −1.8%`**），待 `qor.rpt` 落盘补齐终值。
-- `mem_top`（`eda-04`，`/nfs_global/S/houruyao/mem_opt_1130/dc_mem_v2_2g/`）：已在 `eda-04` 启动 32 核 `dc-ultra-fast` 综合（对照基线 `t3_mem_top` `WNS −1.16 ns / TNS −230,530 / 22.783 mm²`），落盘后补入 `TIMING.md`。
+| 模块 | 版本 | WNS (ns) | CPL (ns) | 逻辑级数 | TNS (ns) | 违例路径 | 总面积 (um²) | 新顶路径（reg→reg） |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| `front_top` | 基线 `t3_front_top`（全量 ultra） | −0.70 | 1.15 | — | −55,486.66 | 114,089 | 2,434,821 | BPU 恢复记录 SRAM → `spec_q.ex_fh` |
+| `front_top` | **EXP-075 (`fe_mega`)** | **−0.68 (+0.02)** | **1.08** | 75 | **−54,930.02** | 115,320 | **2,390,844 (−1.81%)** | `inst_fifo/head_q → u_pd/pd_ras_val_q` |
+| `mem_top` | 基线 `t3_mem_top`（全量 ultra） | −1.16 | 1.61 | — | −230,529.59 | 349,242 | 22,783,159 | LLC valid SRAM → Bingo 队列计数 |
+| `mem_top` | **EXP-075 (`v2`)** | **−0.68 (+0.48)** | **1.13** | **35** | **−147,979.64 (−35.8%)** | **292,064 (−16.4%)** | 23,007,471 (+0.98%) | `dcache/u_pf/u_hist → srch_r_uniq_q` & `u_llc/u_lookup → u_bingo/u_agt` |
+
+- 原始报告目录：`/nfs_global/S/houruyao/fe_opt_1130/dc_fe_mega_2g/`（`wall=14817s`，`DC_LINK_STATUS=1`）与 `/nfs_global/S/houruyao/mem_opt_1130/dc_mem_v2_2g/`（`wall=49112s`，`DC_LINK_STATUS=1`）。
+- **`mem_top` 折算 Fmax 由 `~602 MHz` 暴涨至 `~847 MHz`（+40.7%）**，LLC SRAM 与 DCache MSHR/S2 路径彻底退出前十，前/后/存三大子系统全部齐平于 `−0.68 ~ −0.70 ns`。
 
 ## 3. SPEC CPU2006 INT（386/386 点，PMU=1）
 
@@ -80,4 +87,4 @@
 | RTL `riscv-tests` | `riscv_tests_gate.sh`：**152/152 PASS、0 FAIL**（1 SKIP `rv64ui-ma_data`） |
 | RTL 全片 SoC 门禁 | `soc_gate.sh`（`chip_top`, `DDR_DATA_W=64/128`, `--assert`, `axi_unit`）：**11/11 PASS、0 FAIL、0 AXI4/SVA 错误** |
 | **集群 Linux 26 窗对齐（`s01..s26`）** | `eda-04/08` 8 线程静态 `core_tb`（每窗 510 万指令，合计 ~1.326 亿指令，`/nfs_global/S/houruyao/mem_opt_1130/linux_v2/out_segs/`）：**26/26 PASS、0 FAIL、0 FM 差、全部 PT/UP 指纹 100% 逐拍全等** |
-| 集群 Linux 140M 完整启动 | `eda-08` 8 线程静态 `core_tb`（`/nfs_global/S/houruyao/mem_opt_1130/linux_v2/out_boot/`）：正在推进中（已过 `Freeing initrd memory` / 42.5M 拍），完成后补录终值 |
+| **集群 Linux 140M 完整启动** | `eda-08` 8 线程静态 `core_tb`（`/nfs_global/S/houruyao/mem_opt_1130/linux_v2/out_boot/summary.txt`）：**PASS（`login=1`，`125,699,786` 条指令 0 FM 差，全程 `279/279` 个 50 万拍 PMU 区间一级事件 100% 逐拍全等）** |
