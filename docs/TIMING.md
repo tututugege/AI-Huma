@@ -1,5 +1,25 @@
 # 时序计分板
 
+## EXP-080 后端 Wave 1a + 存储子系统 Wave 1c 时序收敛与 SMIC 12nm 真实 SRAM 宏库
+
+全项目默认工艺为 **SMIC 12nm 9T（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，`RVT + LVT`，`0.50 ns / unc 0.03 ns / io 0.05 ns`）**，本轮首次接入 Synopsys VMC 生成的 **17 颗 SMIC 12nm SFe LVT 真实 SRAM/RF 宏**（`/nfs_global/S/houruyao/smic12_sram_db/`，全部 `PT_LINK_STATUS=1`，详见 [EXP-080](exp/EXP-080-be-mem-timing-w1-smic12-sram.md)）。
+
+### SMIC 12nm Tier 1 / Tier 2a 同工艺新旧对照
+
+| 模块 (`mode`) | `main` 基线 WNS / 面积 | EXP-080 WNS / 面积 | 宏数 / Macro 面积 | 关键变化说明 |
+| --- | ---: | ---: | ---: | --- |
+| **`back_top`** (`bb`, T1) | `−1.85 ns` / `1,138,019 µm²` | **`−1.79 ns` (+0.06)** / **`1,132,736 µm²`** | bb | 整后端 WNS `+0.06 ns`，面积再降 `−5,283 µm²` |
+| **`prf`** (`none`, T1) | `−0.24 ns` / `261,267 µm²` | **`−0.17 ns` (+0.07)** / **`260,993 µm²`** | — | `prf_awake` 切链，WNS `+0.07 ns` |
+| **`isu`** (`none`, T1) | `−0.96 ns` / `188,887 µm²` | **`−0.94 ns` (+0.02)** / **`184,604 µm²`** | — | 裁剪 `PORT_NO_F2I` 20 项死 `FP_RAW` 槽 + 切链，面积 `−2.28%` |
+| **`ftq_ibuf`** (`none`, T1) | `−0.93 ns` / `89,486 µm²` | **`−0.60 ns` (+0.33)** / **`87,422 µm²`** | — | 读旁路与队首推进解耦，WNS `+0.33 ns` |
+| **`lsu`** (`none`, T1) | `−1.36 ns` / `401,720 µm²` | **`−1.27 ns` (+0.09)** / **`400,308 µm²`** | — | TNS `−8.2%` |
+| **`lsu`** (`none`, **DC Tier 2a**) | `−0.76 ns` (`1.19 ns`) / `287.3k` | **`−0.65 ns` (`1.08 ns`)** / `290.9k` | — | **真实 DC Fmax `+10%`（~925 MHz），TNS `−14.9%`**；新顶路径 `L2b → lp_ldq`（38 级） |
+| **`dcache_swb`** (`none`, T1) | `−1.14 ns` / `56,777 µm²` | **`−0.46 ns` (+0.68)** / **`25,382 µm²`** | — | **0 周期改动：Fmax `+73%`，面积 `−55.3%`** |
+| **`l3_stream_pf`** (`none`, T1) | `−2.52 ns` / `20,836 µm²` | **`−1.18 ns` (+1.34)** / **`9,372 µm²`** | — | **Fmax `+81%`，面积 `−55.0%`** |
+| **`dcache`** (**`real`**, T1) | `−2.11 ns` / `204,456 µm²` (L+FF) | **`−1.53 ns` (+0.58)** / **`174,448 µm²`** | 40 宏 / `133,595 µm²` | **0 周期改动：Fmax `+29%`，Logic+FF `−14.7%`，TNS `−22.9%`** |
+| **`l2_bank`** (**`real`**, T1) | — | **`−1.75 ns`** / **`56,821 µm²`** (L+FF) | 17 宏 / `381,313 µm²` | 99s 完成；2-cycle MCP STA 确认 Data SRAM `Q` 非瓶颈，现卡 `ADR` 扇出 |
+| **`l3_slice`** (**`real`**, T1) | — | **`−1.62 ns`** / **`71,807 µm²`** (L+FF) | 33 宏 / `3,348,845 µm²` | 总面积 `3.421 mm²/slice`；2-cycle MCP STA 确认 Tag/Data `Q` 非瓶颈 |
+
 ## EXP-079 PRF 读写端口 Phase 1 收敛（SMIC 12nm 9T Tier 1）
 
 自 `EXP-077` 起全项目默认工艺为 **SMIC 12nm 9T**（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，`RVT + LVT`，`0.50 ns / unc 0.03 ns / io 0.05 ns`，全部 `PT_LINK_STATUS=1`，详情见 [EXP-079](exp/EXP-079-prf-port-opt-p1.md) 与 [09-synthesis-report.md](../rtl/docs/09-synthesis-report.md) §27）。
