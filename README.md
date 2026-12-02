@@ -2,7 +2,7 @@
 
 AI-Huma 是一个乱序 RISC-V CPU 的设计项目：人定方向和验收标准，AI 做大部分设计、验证和实现工作。
 
-从开源模拟器 tututugege/simulator 出发，已演进到 `rv64gc` + `Sv39` 的乱序核，做过 70 余项体系结构探索；function-model / trace-model / rtl 三者逐条行为一致、逐程序周期对齐。现阶段的重点是时序收敛和下一轮微架构（见 [docs/TODO.md](docs/TODO.md)）。
+从开源模拟器 tututugege/simulator 出发，已演进到 `rv64gc` + `Sv39` 的乱序核，做过 80 余项体系结构与时序探索；function-model / trace-model / rtl 三者逐条行为一致、逐程序周期对齐。现阶段的重点是基于 SMIC 12nm 9T（+ VMC 真实 SRAM 宏库）的整核时序收敛与下一轮微架构演进（见 [docs/TODO.md](docs/TODO.md)）。
 
 ## 名字的由来
 
@@ -18,7 +18,8 @@ AI-Huma 有两层意思：
 | 建立起点 | 至 2026-11-04 | 从 tututugege/simulator 蒸馏出 trace-model（代码从约 8.4 万行降到 4.3 万行、更快，周期与原模型完全一致）；逐模块翻译出 RTL，与原模型逐拍对照；接入 function-model。逐拍对照体系完成使命后退役（rtl 标签 `legacy-reference`）。 |
 | 自主优化 | 2026-11-04 至 11-11 | 正确性改为对照 function-model，建立“探索 → 验证 → 合入 main”流程（[WORKFLOW.md](docs/WORKFLOW.md)）；落地 DRAMsim3 DDR4 模型、L1D 预取器、PMU、分级 LSU、访存推测、write buffer、多表 ITT、紧凑 ROB 等基础优化（EXP-005..028）。 |
 | rv64gc 迁移与模型重构 | 2026-11-11 至 11-17 | 从 rv32imab 全面迁移至 `rv64gc` + `Sv39`（含 F/D、C 扩展；rv32 归档于各仓 `rv32-legacy` 分支）；随后完成 trace-model 四轮零周期差结构重构（统一 `In/Out` + `CONTRACT` 声明与自动调度生成 `comb_graph.py`、精简环境变量、提速 ~20%，详见 [trace-model/docs/SCHEDULING.md](trace-model/docs/SCHEDULING.md)）。 |
-| 体系结构冲刺与 15+ 分里程碑 | 2026-11-18 至 11-23 | **从 11.37 分/GHz 演进至 `15.33 分/GHz`（+34.8%，SPEC06 INT 386/386 点），三仓全量对齐**：① 默认配置 = RTL 配置，删看门狗与旧开关，建立模块级文档先行与 Yosys 深度代理综合基线（EXP-044..046）；② 访存与前端大升级：L1 硬件 Berti + LLC BOP/Bingo 双优先级空间预取（EXP-048/058）、块级 2-block ahead FTB + `2-taken` + 3-block ahead B + 真 4-Bank ICache + 实 AXI FDIP 与前端重构（EXP-050/051/053）、统一 L2 TLB + Sv39 PWC（EXP-056）；③ 后端性能与面积协同：`c.mv` 1-hop 移动消除（EXP-052）、`PRF=256 / ROB=256` 扩窗（EXP-055）、唤醒驱动 6b EXU Bypass 与 `isu`/`ren` 公共原语平衡树降深度、`ren` 稀疏 K=4 检查点 + `ren_log` 前向 Walk（`ren` 面积 −73.2%，EXP-059）、**Load L2 推测唤醒（`load-to-use 4→3`）突破 15 分大关（`15.25 /GHz`，EXP-060）**；④ 执行单元物理化与自研可综合 FPU：Radix-4 Booth 乘法 + 1× Radix-16 Early-out 变延迟除法与 EXU 动态唤醒 + **全套自研可综合 RV64FD FPU（5 核心 `<100` 层，235 万条 SoftFloat 0 差，`-DFPU_REAL` 整核 69/69）**（`15.33 /GHz`，EXP-061）。下一阶段重点：剩余超 100 层模块降深度与 Synopsys DC 工艺库时序综合（见 [TODO.md](docs/TODO.md)）。 |
+| 体系结构冲刺与 15+ 分里程碑 | 2026-11-18 至 11-23 | **从 11.37 分/GHz 演进至 `15.33 分/GHz`（+34.8%，SPEC06 INT 386/386 点），三仓全量对齐**：① 默认配置 = RTL 配置，删看门狗与旧开关，建立模块级文档先行与 Yosys 深度代理综合基线（EXP-044..046）；② 访存与前端大升级：L1 硬件 Berti + LLC BOP/Bingo 双优先级空间预取（EXP-048/058）、块级 2-block ahead FTB + `2-taken` + 3-block ahead B + 真 4-Bank ICache + 实 AXI FDIP 与前端重构（EXP-050/051/053）、统一 L2 TLB + Sv39 PWC（EXP-056）；③ 后端性能与面积协同：`c.mv` 1-hop 移动消除（EXP-052）、`PRF=256 / ROB=256` 扩窗（EXP-055）、唤醒驱动 6b EXU Bypass 与 `isu`/`ren` 公共原语平衡树降深度、`ren` 稀疏 K=4 检查点 + `ren_log` 前向 Walk（`ren` 面积 −73.2%，EXP-059）、**Load L2 推测唤醒（`load-to-use 4→3`）突破 15 分大关（`15.25 /GHz`，EXP-060）**；④ 执行单元物理化与自研可综合 FPU：Radix-4 Booth 乘法 + 1× Radix-16 Early-out 变延迟除法与 EXU 动态唤醒 + **全套自研可综合 RV64FD FPU（5 核心 `<100` 层，235 万条 SoftFloat 0 差，`-DFPU_REAL` 整核 69/69）**（`15.33 /GHz`，EXP-061）。 |
+| 全片 SoC、三级全真 1RW Cache 与 SMIC 12nm 时序收敛 | 2026-11-24 至 12-02 | ① **2 GHz 物理口径与全片 SoC v1**：完成 4 轮 TSMC 28nm DC 时序收敛（全核 23/23 模块 ≥1.12 GHz）、9-bit `rob_ptr` 循环年龄冲刷（EXP-068）、全核严格同步 1RW SRAM 化（EXP-069）、全片 SoC v1（`chip_top` + 双层 Full-AXI4 + 真外设）与 Unified FTQ-64 / Clean BPU v11 实宏综合（EXP-070）、无阻塞 EXU + 真 5 物理 AGU（EXP-072）、后端 `ISS→RR` 五墙合一与单套三块前瞻 BPU + 64 KiB 两级 ICache（EXP-073..075）；② **三级全真 1RW Cache 与后端提效**：落地 L1D 8-bank 字交错 1RW + 8 项 SWB + 1 MiB 4-bank L2（BOP+Bingo）+ 16 MiB 4-slice L3（Stream PF）+ PTW→L2，**2 GHz SPEC06 Geomean IPC 暴涨 `+16.70%`**（EXP-076）；叠加 LSU 512 项 Store Sets + Post-DTLB 32b PA 检查再涨 **`+3.22%`（`2.3621`）**（EXP-077），并完成 PRF 读写口收敛（`27R/13W → 24R/11W`，`prf −10.42%`，EXP-079）；③ **切换 SMIC 12nm 9T + 17 颗 VMC 真实 SRAM 宏库与两轮核心时序收敛（EXP-080..081）**：以极低 IPC 代价（`2.3581 → 2.3440`）将真实 SMIC 12nm DC 下 `exu` 推至 **`0.78 ns`（~1.30 GHz，+16.7%，18 级）**、`isu` 推至 **`0.88 ns`（~1.15 GHz，+16.1%）**、`lsu` 推至 **`0.91 ns`（WNS `−0.54 ns`，35 级，+10.2%，面积 −6.8%）**、`l2_bank(real 17宏)` 达 **`0.75 ns`（~1.33+ GHz）**、`l3_slice(real 33宏)` 宏 2-cycle MCP 达 **1.53 GHz**。 |
 
 ## 三个部分
 
@@ -86,7 +87,13 @@ git submodule update --init          # 取出 function-model、trace-model、rtl
 | **EXP-070** | Unified FTQ-64（删 `ptab_bypass`）+ LSU/DTLB `paddr_p1/m1` 消除 `back_top` 1.24 ns 链 + Clean BPU v11（1RW 真实 TSMC 28nm SRAM，**零黑盒 `bpu` `877 MHz` +83%、纯逻辑面积 −59.1%**）+ 同页双取 + A1/A2/B1 | `13.28 /GHz` | −4.71%（vs EXP-069） |
 | **EXP-072** | EXU 无阻塞重构（去 `ready/consume`、ISU 确定性 DIV/FDIV 占槽）+ 真 5 物理 AGU（`ISSUE_WIDTH = 19`，`ISS_REF_AGU` 清零），`exu_ctrl` −38.8%、`exu` FF −22.4% | `13.30 /GHz` | +0.14%（vs EXP-070） |
 | **EXP-073** | 后端五墙合一时序切分（`ISS→RR` 两拍 + L1 推测唤醒 `lf=7` / 14 路唤醒 + WBP v2 / 预寄存 SC + `FP_FMA_LAT=4` + Dispatch/IQ/LSU 切链），去 `SRAM_BLACKBOX` | 待重跑 | 待重跑（本地 `77/77` + `fuzz 50/50` + TM `62+62+68` 全通） |
-| **EXP-074** | 单套三块前瞻 BPU、64 KiB 两级 VIPT ICache；修复模型 LSU 前递与 RTL PMU 恢复计数 | 见 [EXP-074](docs/exp/EXP-074-fe-2ahead.md) | **+0.48%**（386 点对 EXP-073 的 IPC 几何平均） |
+| **EXP-074** | 单套三块前瞻 BPU、64 KiB 两级 VIPT ICache；修复模型 LSU 前递与 RTL PMU 恢复计数 | `2.027 IPC`（2G） | **+0.48%**（vs EXP-073） |
+| **EXP-075** | 前端 `fe_mega`（BPU T2 写流水 / L0 ITLB / `inst_fifo` 寄存）+ 存储 `mem_top` v2（28nm DC Fmax +40.7%） | `2.016 IPC`（2G） | −0.56% |
+| **EXP-076** | **三级全真 1RW Cache 层次**：L1D 8-bank 1RW + 8 项 SWB + 1 MiB 4-bank L2（BOP+Bingo）+ 16 MiB 4-slice L3（Stream PF）+ PTW→L2 | **`2.353 IPC`**（2G） | **+16.70%** |
+| **EXP-077** | **LSU 512 项 Store Sets + 4-bit 置信度 + Post-DTLB 32b PA 检查**（零 `isu` 改动），切换默认工艺至 **SMIC 12nm 9T** | **`2.362 IPC`**（2G） | **+3.22%**（vs 修复基线 `2.289`） |
+| **EXP-079** | PRF 读写口 Phase 1 收敛（`STD 3→2`、`IQ_STD 16→24`、`AMO→STD0`、`FP→INT→17`，INT PRF `27R/13W → 24R/11W`，`prf −10.42%`） | `2.358 IPC`（2G） | −0.17% |
+| **EXP-080** | 后端 Wave 1a + 存储 Wave 1c 时序收敛 + **全芯片 17 颗 SMIC 12nm VMC 真实 SRAM 宏接入**（`dcache_swb` Fmax +73%、`dcache(real)` +29%） | `2.350 IPC`（2G） | −0.34% |
+| **EXP-081** | **核心时序收敛 Wave 2（SMIC 12nm 真实 DC）**：`exu` `0.78 ns`（+16.7%, 18 级）、`isu` `0.88 ns`（+16.1%）、`lsu` `0.91 ns`（35 级, +10.2%, 面积 −6.8%）、`l2_bank(real)` `0.75 ns`、`l3_slice(real)` 宏 2-cycle MCP `1.53 GHz` | **`2.344 IPC`**（2G） | −0.26% |
 
 ## 当前状态
 
@@ -110,7 +117,7 @@ cd ../rtl
 bash scripts/lint.sh && bash scripts/lint_chip.sh
 bash scripts/build_progs.sh                                  # 门禁程序 -> build/progs（fm_gate 从这里取）
 SOC_FM=1 CORE_OUT=$PWD/build/core_fm bash tb/core/build.sh  # core_tb（soc_top），自动经 scripts/fm_lib.sh 构建匹配的 librefcpu.a
-bash scripts/fm_gate.sh $PWD/build/core_fm/obj/core_tb $PWD/build/gate   # 77/77，并报告与 ref_cycles.txt 周期不同的个数
+bash scripts/fm_gate.sh $PWD/build/core_fm/obj/core_tb $PWD/build/gate   # 78/78，并报告与 ref_cycles.txt 周期不同的个数
 ```
 
 - 模型默认配置就是 RTL 配置：比周期、跑 SPEC 都不设环境变量；PMU 默认开（`PMU=0` 关）。
