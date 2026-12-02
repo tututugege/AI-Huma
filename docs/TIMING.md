@@ -1,5 +1,17 @@
 # 时序计分板
 
+## EXP-081 核心时序收敛 Wave 2（SMIC 12nm 真实 DC：`EXU` / `ISU` / `LSU` 与 `l2_bank` / `l3_slice` 实宏摸底）
+
+权威工艺口径：**SMIC 12nm 9T（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，`RVT + LVT`，Synopsys DC `W-2024.09-SP2` `dc-ultra-fast`，`0.50 ns / unc 0.03 ns / io 0.05 ns`）**，详见 [EXP-081](exp/EXP-081-core-timing-w2-smic12.md)。
+
+| 模块 (`mode`) | EXP-080 DC 基线 (Crit / WNS / 面积) | **EXP-081 真实 DC (Crit / WNS / 面积)** | 级数 | 估算 Fmax / 关键变化说明 |
+| --- | ---: | ---: | ---: | --- |
+| **`exu`** (`none`) | `0.91 ns` / `−0.49 ns` / — | **`0.78 ns` / `−0.36 ns` / `76.86k µm²`** | `48 → 18` | **~1.28–1.30 GHz (+16.7%)**；reg2reg `−0.35 ns`，`fp_fma_core` 6 拍 + `fp_fcvt_core` 2 拍流水双退顶路径 |
+| **`isu`** (`none`) | `1.01 ns` / `−0.57 ns` / — | **`0.88 ns` / `−0.43 ns` / `175.43k µm²`** | — | **~1.14–1.15 GHz (+16.1%)**；4 路 9b `match_cancel` CAM 换 4b 槽位掩码 + `grant_free_q` / `flush_br_q` 消 64b `u_br_cnt` |
+| **`lsu`** (`none`) | `1.08 ns` / `−0.65 ns` / `290.9k µm²` | **`0.91 ns` / `−0.54 ns` / `271.0k µm²`** | `38 → 35` | **~1.02–1.10 GHz (+10.2%)**；TNS **`−20,382 → −16,322` (−19.9%)**，面积 **−6.8%**；切 `g_l2w.u_wk` / 132×`extract_data` / MMIO 环 / 全清 `rotl64`/`rotr64`/`<< count`/64b `popcount` |
+| **`l2_bank`** (**`real`**, 17 宏) | — | **`0.75 ns` / `−0.31 ns` / L+FF `43.0k` + 宏 `381.3k`** | `8` | **~1.33+ GHz**（未加 2-cycle MCP 即达 1.33+ GHz） |
+| **`l3_slice`** (**`real`**, 33 宏) | — | 宏 2-cycle MCP `1.31/2 = 0.655 ns`；单周期控制 `0.99 ns` (`−0.69 ns`) | `32` | 33 颗 SRAM 宏 2-cycle MCP 达 **1.53 GHz**；暴露单周期控制瓶颈 `s3_q[addr][10] → Data SRAM ADR`（~860 MHz，留待下轮加 1 拍请求寄存） |
+
 ## EXP-080 后端 Wave 1a + 存储子系统 Wave 1c 时序收敛与 SMIC 12nm 真实 SRAM 宏库
 
 全项目默认工艺为 **SMIC 12nm 9T（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，`RVT + LVT`，`0.50 ns / unc 0.03 ns / io 0.05 ns`）**，本轮首次接入 Synopsys VMC 生成的 **17 颗 SMIC 12nm SFe LVT 真实 SRAM/RF 宏**（`/nfs_global/S/houruyao/smic12_sram_db/`，全部 `PT_LINK_STATUS=1`，详见 [EXP-080](exp/EXP-080-be-mem-timing-w1-smic12-sram.md)）。
