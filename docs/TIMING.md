@@ -1,5 +1,15 @@
 # 时序计分板
 
+## EXP-082 核心时序收敛 Wave 3（`l3_slice` Data 请求寄存 + `ISU` 并行 `select`/`cancel` 与 9b 快速唤醒 + `LSU` 五墙齐切）
+
+权威工艺口径：**SMIC 12nm 9T（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，`RVT + LVT`，Synopsys DC `W-2024.09-SP2` `dc-ultra-fast`，`0.50 ns / unc 0.03 ns / io 0.05 ns`）**，详见 [EXP-082](exp/EXP-082-core-timing-w3-smic12.md)。
+
+| 模块 (`mode`) | EXP-081 DC 基线 (Crit / WNS / 面积) | **EXP-082 真实 DC 状态** | 关键变化说明 |
+| --- | ---: | --- | --- |
+| **`l3_slice`** (**`real`**, 33 宏) | 宏 2-cycle MCP `1.53 GHz`；控制 `0.99 ns` (`−0.69 ns`) | **已完成**：面积 `3,405.7k µm²`；宏 2-cycle MCP `1.31/2 = 0.655 ns`（**1.53 GHz**） | `dreq_q` 彻底消除 `s3_q → 32-macro Data SRAM` 瓶颈；新露出 S0 credit 控制链 `s2_q.mshr_slot → avail_rout → u_tag_ram/ADR`（未加 MCP 编译 `1.11 ns`，待下轮切链+带 MCP 重跑） |
+| **`isu`** (`none`) | `0.88 ns` / `−0.43 ns` / `175.43k µm²` | **跑批收敛中**（`eda-09` 迭代中 WNS 已压至 `−0.42 ns`） | 香山式并行 `select`/`cancel` + 9b 专用 `u_read_fw`，原 ALU IQ 链已退居大 IQ `wait1_q_reg/D` 之后；终值落盘后补录 |
+| **`lsu`** (`none`) | `0.91 ns` / `−0.54 ns` / `271.0k µm²` | **跑批收敛中**（`eda-07` 迭代中 WNS 已压至 `−0.53 ns` / `270.3k µm²`） | 同步切平 `lp_stq_ent` / `lp_ptr` / `lp_unc` / `lp_mdp` / `lp_cam` 5 道 `0.95–0.98 ns` 等高墙；终值落盘后补录 |
+
 ## EXP-081 核心时序收敛 Wave 2（SMIC 12nm 真实 DC：`EXU` / `ISU` / `LSU` 与 `l2_bank` / `l3_slice` 实宏摸底）
 
 权威工艺口径：**SMIC 12nm 9T（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，`RVT + LVT`，Synopsys DC `W-2024.09-SP2` `dc-ultra-fast`，`0.50 ns / unc 0.03 ns / io 0.05 ns`）**，详见 [EXP-081](exp/EXP-081-core-timing-w2-smic12.md)。
