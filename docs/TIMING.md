@@ -1,5 +1,14 @@
 # 时序计分板
 
+## EXP-083 核心时序收敛 Wave 4（`l3_slice` 冲 1.46–1.53 GHz + `EXU` `clmul` 迁入 3 拍 MUL / RR 拍选数预译码 + `ttg_popcount` 扁平 CSA）
+
+权威工艺口径：**SMIC 12nm 9T（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，`RVT + LVT`，Synopsys DC `W-2024.09-SP2` `dc-ultra-fast`，`0.50 ns / unc 0.03 ns / io 0.05 ns`）**，详见 [EXP-083](exp/EXP-083-core-timing-w4-smic12.md)。
+
+| 模块 (`mode`) | EXP-081/082 DC 基线 | **EXP-083 真实 DC 终值** | 级数 | 关键变化说明 |
+| --- | ---: | ---: | ---: | --- |
+| **`l3_slice`** (**`real`**, 33 宏 + 2-cycle MCP) | 控制 `0.99 ns` / `−0.69 ns`（~860 MHz） | 宏 MCP `1.31/2 = 0.655 ns` / **`WNS −0.37 ns`（~1.46–1.53 GHz）** / `3,408.9k µm²` | **`32 → 5`** | **Fmax +70%**！`dreq_q` + `dp_rout_cnt_q` + `ref_wcnt` + `wr_q` 环形缓冲彻底消除全部单周期控制瓶颈，前十全回归物理 SRAM 宏输出 |
+| **`exu`** (`none`) | `0.78 ns` / `−0.36 ns` / `76.86k µm²` | **`WNS −0.34 ns`（~1.30+ GHz）** / **`61.03k µm²`（−20.6%）** | `18 → 17` | 面积直降 **−15.8k µm²（−20.6%）**，6 路 `g_alu` 全退顶路径（`clmul` 迁入 2 路 3 拍 `mul_core` + RR 拍选数/预译码 + `ttg_popcount` 扁平 3:2 CSA 树） |
+
 ## EXP-082 核心时序收敛 Wave 3（`l3_slice` Data 请求寄存 + `ISU` 并行 `select`/`cancel` 与 9b 快速唤醒 + `LSU` 五墙齐切）
 
 权威工艺口径：**SMIC 12nm 9T（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，`RVT + LVT`，Synopsys DC `W-2024.09-SP2` `dc-ultra-fast`，`0.50 ns / unc 0.03 ns / io 0.05 ns`）**，详见 [EXP-082](exp/EXP-082-core-timing-w3-smic12.md)。
