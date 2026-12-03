@@ -1,5 +1,18 @@
 # 时序计分板
 
+## EXP-084 核心时序收敛 Wave 5（`dcache` / `l2_bank` / `rob` / `ren` 0-cycle 优化）与全核 17/17 模块 1.5 GHz 审计
+
+权威工艺口径：**SMIC 12nm 9T（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，`RVT + LVT`，Synopsys DC `W-2024.09-SP2` `dc-ultra-fast`，`0.667 ns (1.5 GHz) / unc 0.03 ns / io 0.05 ns`）**，详见 [EXP-084](exp/EXP-084-core-timing-w5-smic12.md)。
+
+| 模块 (`mode`) | 1.5 GHz 审计基线 (WNS / CPL / 级数 / TNS) | **EXP-084 Wave 5 终值 (WNS / CPL / 级数 / TNS / 面积)** | 关键变化说明 |
+| --- | ---: | ---: | --- |
+| **`ren`** (`none`) | `−0.25 ns` / `0.86 ns` / 43 / `−3,439` | **`−0.15 ns`** / **`0.76 ns`** / **38** / **`−1,698` (−51%)** / `52.6k µm²` | `elim_q` 预寄存，3 级指针跳跃移出 S2 主链；新顶路径 `u_fp/u_fl/head_q → u_rat/spec_q` |
+| **`rob`** (`real`) | `−0.19 ns` / `0.79 ns` / 36 / `−456.9` | **`−0.13 ns`** / **`0.74 ns`** / **31** / **`−110.0` (−76%)** / **`56.5k µm²`** | `rd_onehot_q` 预寄存 + `commit_valid` 后去 `+m_fire` 加法器；新顶路径 `rd_onehot_q → trap_val_q` |
+| **`l2_bank`** (`real`, 17 宏 + MCP) | `−0.16 ns` / `0.76 ns` / 37 / `−1,405` | **`−0.14 ns`** / **`0.75 ns`** / 38 / **`−944` (−33%)** / `423.5k µm²` | 随路 `ref_wcnt/need_vqd` + `dp_rout_cnt_q` + 4 条零移位环形队列；新顶路径 `rd_head_q → rd_q_q` |
+| **`dcache`** (`real`, 40 宏) | `−0.66 ns` / `1.27 ns` / 47 / `−27,091` | **`−0.59 ns`** / **`1.20 ns`** / **43** / **`−25,283`** / **`273.2k µm²` (−1.8%)** | WB 平行查找 + 注册 `valid_q/lt_head_q/tail_q` 消除 `count/head+j`；新顶路径 `u_s1/slot_addr_q → u_mshr/mdata_q` |
+
+全核 17/17 模块 1.5 GHz 审计另补齐 `lsu`（`−0.34 ns / 0.95 ns / 40 级 / 267.0k µm²`）与 `front_top`（`−0.84 ns / 1.44 ns / 49 级 / 925.5k µm²`，纯 BPU 瓶颈 `prev_base_q → u_spec/spec_q[ring]`）；其余 7 模块（`idu`/`prf`/`ftq_ibuf`/`dispatch`/`tlb_mmu`/`ptw_walk`/`l3_slice(MCP)`）WNS 均在 `0.00 ~ −0.09 ns`。
+
 ## EXP-083 核心时序收敛 Wave 4（`l3_slice` 冲 1.46–1.53 GHz + `EXU` `clmul` 迁入 3 拍 MUL / RR 拍选数预译码 + `ttg_popcount` 扁平 CSA）
 
 权威工艺口径：**SMIC 12nm 9T（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，`RVT + LVT`，Synopsys DC `W-2024.09-SP2` `dc-ultra-fast`，`0.50 ns / unc 0.03 ns / io 0.05 ns`）**，详见 [EXP-083](exp/EXP-083-core-timing-w4-smic12.md)。
