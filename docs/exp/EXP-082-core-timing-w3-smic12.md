@@ -1,4 +1,4 @@
-# EXP-082 核心时序收敛 Wave 3（`l3_slice` Data 请求寄存 + `ISU` 香山式并行 `select`/`cancel` 与 9b 快速唤醒 + `LSU` 五道等高墙同步切链）
+# EXP-082 核心时序收敛 Wave 3（`l3_slice` Data 请求寄存 + `ISU` 并行 `select`/`cancel` 与 9b 快速唤醒 + `LSU` 五道等高墙同步切链）
 
 - **日期**：2026-12-03
 - **状态**：**已合入 `main`**（`trace-model` `fa58ff0`、`rtl` `182b1c9`）
@@ -19,7 +19,7 @@
 - 脏受害者替换保持 2 拍 S3 停顿，新增非停顿 `ev_cap_v_q` / `ev_cap_way_q` / `ev_cap_vqd_slot_q` 晚 1 拍捕获受害者行进 VQD 置 `L3_VQ_WAIT_AW`，维持 2-cycle MCP SVA；
 - `trace-model/axi-interconnect-kit/axi_interconnect/{include/AXI_L3.h,AXI_L3.cpp}`：同步增加 `ev_cap_v_q` / `ev_cap_vqd_slot_q`，与 RTL 逐拍对齐。
 
-### 2.2 `ISU`（香山昆明湖并行 `select`/`cancel` + 0 周期 9-bit 专用 `u_read_fw`）
+### 2.2 `ISU`（并行 `select`/`cancel` + 0 周期 9-bit 专用 `u_read_fw`）
 - `rtl/backend/isu/isu_iq_store.sv`：将 `slot_ready[i]` 改为纯 FF（`valid_q && !rr_active && !wait1_q && !wait2_raw && !wait3_raw`），移除 `u_select` 前的取消串联，并行导出 `slot_cn[i]`；
 - `rtl/backend/isu/isu_iq.sv`：在 `u_select` 后由 `port_cn = |(sel_onehot[p] & slot_cn)` 门控 `cand_valid[p] = sel_valid[p] && !issue_block && !port_cn`；新增预译码 1-bit `slot_fw_ok_q` 与轻量 `32:1 × 9b` 专用 `u_read_fw` 多路器（`grant_fw_ok` / `grant_fw_preg`），将快速唤醒从 138-bit `u_read` 解耦（`isu_wake_src.sv` / `isu.sv` 同步接线）；
 - `trace-model/back-end/include/IssueQueue.h`：将 `is_cancelled(q_.entry[idx].uop)` 从 `schedule()` 移至 `comb_issue()`，与 RTL 逐拍一致。
