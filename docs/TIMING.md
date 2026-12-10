@@ -1,11 +1,12 @@
 # 时序计分板
 
-## EXP-085 ~ EXP-090 核心时序收敛 Wave 6–12（SMIC 12nm 9T `1.5 GHz / 0.667 ns` 真实 DC）
+## EXP-085 ~ EXP-091 核心时序收敛 Wave 6–12 与 LSU 拆表（SMIC 12nm 9T `1.5 GHz / 0.667 ns`）
 
 权威工艺口径：**SMIC 12nm 9T（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，`RVT + LVT`，`SMIC12_ULVT=0`，Synopsys DC `W-2024.09-SP2` `dc-ultra-fast`，`0.667 ns (1.5 GHz) / unc 0.03 ns / io 0.05 ns`，`real` SRAM，`DC_LINK_STATUS=1`）**。
 
 | 轮次 | 模块 (`mode`) | 改前 (WNS / CPL / 面积) | **改后终值 (WNS / CPL / TNS / 面积)** | 关键变化说明 |
 | --- | --- | ---: | ---: | --- |
+| **[EXP-091](exp/EXP-091-lsu-split-rq24-rawq64.md)** | **`lsu`** (`none`, T1) / `exu_ctrl` / `isu` / `rob` | T1 `lsu` `−0.93 ns` / `1.54 ns` / `371.6k µm²` | T1 `lsu` **`−0.99 ns`** / `1.60 ns` / `−25,781` / **`311.7k µm²` (−16.1%)**；`exu_ctrl` **`−0.11→−0.09 ns`**；4 模块净省 **`−58.3k µm²` (−9.36%)** | `ldmeta[64]+ReplayQueue[24]+RawQueue[64]` + v2 四项 0-cycle 优化（WNS 较 v1 `−1.28 ns` 追回 `+290 ps`）；Tier 1 `lsu` 60 ps 差含 ABC 5 级伪缓冲链，权威 Tier 2a 真实 DC Ultra（`smic12_1p5g_lsu_split_v2`）已在 `eda-06` 跑测中 |
 | **[EXP-090](exp/EXP-090-core-timing-w12-ptr-clean.md) (W12)** | **`front_top`** (`real`, 105 宏) | `−0.37 ns` / `0.98 ns` / `920.0k µm²` | **`−0.39 ns`** / **`0.99 ns`** / `−32,865` / **`938.9k µm²`** | `icache_arr` 拆 16×`256×140` + `f1_byp_line_q` 去 `invalidate`，**I-Cache 100% 退出 Top 6（0/6）**；同步落地 4 环形队列去 `count_q`、`lsu` `l2_ok`/`rs_ok` 旁路、`l2_bingo_pht` 捕获与 `rob→ren` 1 拍流水（`mem_top`/`back_top` RVT+LVT DC 跑测中） |
 | **[EXP-089](exp/EXP-089-front-top-sub1ns-w10.md) (W10)** | **`front_top`** (`real`) | `−0.77 ns` / `1.34 ns` / `925.4k µm²` | **`−0.37 ns`** / **`0.98 ns`** / **`−31,433` (−48.2%)** / **`920.0k µm²` (−5.4k)** | `INST_FIFO_DEPTH 16→4` + `front_head_fix` 代数消元 + `front_pd_info` `flush` 后置，**`front_top` WNS +400 ps、正式破 `1.00 ns`** 并追平独立 `bpu` |
 | **[EXP-088](exp/EXP-088-fdip-l0itlb-lsu-ms-w9.md) (W9)** | **`front_top`** (`real`) / **`lsu`** (`none`) | `front_top` `1.39 ns` / `lsu` `267.0k µm²` | `front_top` **`1.34 ns` (`−0.77 ns`, `−2.8k`)**；`lsu` **`−0.34 ns` (`266.5k`)** | FDIP 改查 8 项 L0 ITLB（`u_pk_lookup` 100% 清除）+ `lsu` `lp_ent_ms` 0-cycle 旁路退出 Top 6 |

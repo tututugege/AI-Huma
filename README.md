@@ -16,7 +16,7 @@ AI-Huma 核心为 **8 宽超标量乱序处理器**，支持 `RV64GC`（含 `Zba
   - 分布式发射队列（`ISU`，`ISS→RR` 两拍切分，并行 `select`/`cancel`）与无阻塞执行单元（`EXU`，18 发射口：6 ALU / 2 Radix-4 Booth MUL / 1 Radix-16 Early-out DIV / 2 BRU / 5 AGU / 2 STD + 自研可综合 RV64FD FPU）。
   - 物理寄存器堆：INT `256×64b`（24R/11W）、FP `128×64b`（11R）；ROB 采用 9-bit `{flag, idx}` 循环年龄冲刷。
 - **访存与三级 Cache 层次（全真 1RW）**：
-  - **LSU**：64 项 LDQ / 48 项 STQ，512 项 Store Sets + Post-DTLB 32-bit PA 违例检查，支持 L1 推测唤醒与 STLF 前递。
+  - **LSU**：64 项 `ldmeta` + 24 项物理 `ReplayQueue` + 64 项侧挂 `RawQueue`（ROB `flush_self` 自重取）/ 64 项 STQ，512 项 Store Sets + Post-DTLB 32-bit PA 违例检查，支持 L1 推测唤醒与 STLF 前递。
   - **MMU**：统一 L2 TLB（1024 项 4 路 1RW SRAM + 8 项大页 CAM）+ 16 项 Sv39 PWC，PTW 查 L1D 缺失后直连 L2。
   - **L1D**：64 KiB 8-bank 字交错 1RW + 8 项 Load 优先 Store Write Buffer（SWB）+ 硬件 Berti 预取器。
   - **L2 / L3**：1 MiB 4-bank 8-way 1RW 私有 L2（BOP + Bingo 空间预取）+ 16 MiB 4-slice 16-way 1RW SRRIP NINE 共享 L3（32 项 Stream 预取）。
