@@ -1,5 +1,18 @@
 # 时序计分板
 
+## EXP-085 ~ EXP-090 核心时序收敛 Wave 6–12（SMIC 12nm 9T `1.5 GHz / 0.667 ns` 真实 DC）
+
+权威工艺口径：**SMIC 12nm 9T（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，`RVT + LVT`，`SMIC12_ULVT=0`，Synopsys DC `W-2024.09-SP2` `dc-ultra-fast`，`0.667 ns (1.5 GHz) / unc 0.03 ns / io 0.05 ns`，`real` SRAM，`DC_LINK_STATUS=1`）**。
+
+| 轮次 | 模块 (`mode`) | 改前 (WNS / CPL / 面积) | **改后终值 (WNS / CPL / TNS / 面积)** | 关键变化说明 |
+| --- | --- | ---: | ---: | --- |
+| **[EXP-090](exp/EXP-090-core-timing-w12-ptr-clean.md) (W12)** | **`front_top`** (`real`, 105 宏) | `−0.37 ns` / `0.98 ns` / `920.0k µm²` | **`−0.39 ns`** / **`0.99 ns`** / `−32,865` / **`938.9k µm²`** | `icache_arr` 拆 16×`256×140` + `f1_byp_line_q` 去 `invalidate`，**I-Cache 100% 退出 Top 6（0/6）**；同步落地 4 环形队列去 `count_q`、`lsu` `l2_ok`/`rs_ok` 旁路、`l2_bingo_pht` 捕获与 `rob→ren` 1 拍流水（`mem_top`/`back_top` RVT+LVT DC 跑测中） |
+| **[EXP-089](exp/EXP-089-front-top-sub1ns-w10.md) (W10)** | **`front_top`** (`real`) | `−0.77 ns` / `1.34 ns` / `925.4k µm²` | **`−0.37 ns`** / **`0.98 ns`** / **`−31,433` (−48.2%)** / **`920.0k µm²` (−5.4k)** | `INST_FIFO_DEPTH 16→4` + `front_head_fix` 代数消元 + `front_pd_info` `flush` 后置，**`front_top` WNS +400 ps、正式破 `1.00 ns`** 并追平独立 `bpu` |
+| **[EXP-088](exp/EXP-088-fdip-l0itlb-lsu-ms-w9.md) (W9)** | **`front_top`** (`real`) / **`lsu`** (`none`) | `front_top` `1.39 ns` / `lsu` `267.0k µm²` | `front_top` **`1.34 ns` (`−0.77 ns`, `−2.8k`)**；`lsu` **`−0.34 ns` (`266.5k`)** | FDIP 改查 8 项 L0 ITLB（`u_pk_lookup` 100% 清除）+ `lsu` `lp_ent_ms` 0-cycle 旁路退出 Top 6 |
+| **[EXP-087](exp/EXP-087-bpu-fe-timing-w8-smic12.md) (W8)** | **`bpu`** (`real`) | `−0.62 ns` / `1.23 ns` / `735.4k µm²` | **`−0.37 ns`** / **`0.98 ns`** / **`−20,286` (−42.2%)** / `737.3k µm²` | `bpu` 7 刀 0-cycle + `u_ftb0` 写 1 拍寄存，**`bpu` 破 `1.00 ns`（Fmax +26%）** |
+| **[EXP-086](exp/EXP-086-dcache-timing-w7-smic12.md) (W7)** | **`dcache`** (`real`, 40 宏) | `−0.63 ns` / `1.13 ns` / `277.0k µm²` | **`−0.41 ns`** / **`1.03 ns`** / **`−17,453` (−33.5%)** / `278.6k µm²` | `swb`/`mshr`/`resp`/`s1`/`pf` 10 刀齐切，四子域压平至 `1.01–1.03 ns` |
+| **[EXP-085](exp/EXP-085-cache-pipe-l0itlb-w6.md) (W6)** | **`icache`** (`real`) / **`dcache`** (`real`) | `icache` `−0.40 ns` (`0.96 ns`) / `dcache` `1.20 ns` | `icache` **`−0.19 ns` (`0.77 ns` / 1.30 GHz, TNS −55%)**；`dcache` **`1.13 ns`** | `icache` 8 项 PLRU L0 ITLB（Fmax +25%）+ `dcache` S2→S3 miss-only MSHR 流水 |
+
 ## EXP-084 核心时序收敛 Wave 5（`dcache` / `l2_bank` / `rob` / `ren` 0-cycle 优化）与全核 17/17 模块 1.5 GHz 审计
 
 权威工艺口径：**SMIC 12nm 9T（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，`RVT + LVT`，Synopsys DC `W-2024.09-SP2` `dc-ultra-fast`，`0.667 ns (1.5 GHz) / unc 0.03 ns / io 0.05 ns`）**，详见 [EXP-084](exp/EXP-084-core-timing-w5-smic12.md)。
@@ -29,7 +42,7 @@
 | 模块 (`mode`) | EXP-081 DC 基线 (Crit / WNS / 面积) | **EXP-082 真实 DC 终值 (Crit / WNS / TNS / 面积)** | 关键变化说明 |
 | --- | ---: | ---: | --- |
 | **`l3_slice`** (**`real`**, 33 宏) | 宏 2-cycle MCP `1.53 GHz`；控制 `0.99 ns` (`−0.69 ns`) | 宏 MCP `1.31/2 = 0.655 ns` (**1.53 GHz**) / 面积 **`3,405.7k µm²`** | `dreq_q` 彻底消除 `s3_q → 32-macro Data SRAM` 瓶颈；新露出 S0 credit 控制链 `s2_q.mshr_slot → avail_rout → u_tag_ram/ADR`（未加 MCP 编译 `1.11 ns`，待下轮切链+带 MCP 重跑） |
-| **`isu`** (`none`) | `0.88 ns` / `−0.43 ns` / `175.43k µm²` | **`0.73 ns`** (r2r `0.82 ns`) / **`−0.40 ns`** / `−9,855` / **`177.02k µm²`** | **WNS `+0.03 ns`（~1.19–1.22 GHz）**；香山式并行 `select`/`cancel` + 9b `u_read_fw` 使 INT ALU IQ 链彻底退出前十，新顶路径移至 64 项 MEM IQ（`0.73 ns`）与 BR IQ（`0.82–0.83 ns`） |
+| **`isu`** (`none`) | `0.88 ns` / `−0.43 ns` / `175.43k µm²` | **`0.73 ns`** (r2r `0.82 ns`) / **`−0.40 ns`** / `−9,855` / **`177.02k µm²`** | **WNS `+0.03 ns`（~1.19–1.22 GHz）**；并行 `select`/`cancel` + 9b `u_read_fw` 使 INT ALU IQ 链彻底退出前十，新顶路径移至 64 项 MEM IQ（`0.73 ns`）与 BR IQ（`0.82–0.83 ns`） |
 | **`lsu`** (`none`) | `0.91 ns` / `−0.54 ns` / `−16,322` / `271.0k µm²` | **`0.95 ns`** / **`−0.53 ns`** / **`−15,667` (−4.0%)** / **`268.88k µm²`** | **WNS `+0.01 ns`、TNS `−4.0%`、面积 `−2.1k µm²`**；切掉的 `lp_ptr`/`lp_unc`/`lp_mdp`/`lp_cam` 4 道墙全部退出前十，露出 `u_ldq→u_rp`/`lp_ldq_ent`/`u_ptr→u_drain`/`pl2b→u_ldq` 4 道 `0.95–0.96 ns` 新墙 |
 
 ## EXP-081 核心时序收敛 Wave 2（SMIC 12nm 真实 DC：`EXU` / `ISU` / `LSU` 与 `l2_bank` / `l3_slice` 实宏摸底）
