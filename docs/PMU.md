@@ -107,37 +107,37 @@ RTL tier 1（`rtl/pmu/pmu_ev_core.sv`，`core_top` 里实例化，事件总线 `
 
 ## 7. SPEC06 INT 全量 TMA（386/386 SimPoint 加权，10M 预热 + 10M 测量，2 GHz，2026-12-11）
 
-数据来源：当前 `main`（**EXP-092**，砍 `IQ_BR` 并入 `IQ_INT0/1` + RR 级 `4-Bank × 3R/bank` 分 Bank INT PRF，2 GHz，3 级全真 1RW Cache），集群全量 386/386 点 `PMU=1` 原始 CSV（`/nfs_global/S/houruyao/spec06_rv64gc/tm/res_prf_p2b/`），由 `python3 trace-model/scripts/pmu/spec_tma_weighted.py /nfs_global/S/houruyao/spec06_rv64gc/sp res_exp091_lsu_split res_prf_p2b --strict --base-label "EXP-091"` 直接出表（每轮合入凡改了模型时序并跑 SPEC06 386 点时顺手刷新，耗时约 2 秒，`scripts/doc_lint.py` 自动检查是否落后于 `MAIN_RECORDS.md`）；**386/386 点三项槽位恒等式（总槽、`FE_EMPTY`、`SLOT_BE`）违反均为 0 次**。
+数据来源：当前 `main`（**EXP-093**，全核纯 1RW 大 SRAM 化 + L3 去 11 级空移位链 4 拍返回 + 去 `bpu_upd_free`/`front_stall` + 3A 0-cycle RTL 清理优化，2 GHz，3 级全真 1RW Cache），集群全量 386/386 点 `PMU=1` 原始 CSV（`/nfs_global/S/houruyao/spec06_rv64gc/tm/res_exp093_audit/`），由 `python3 trace-model/scripts/pmu/spec_tma_weighted.py /nfs_global/S/houruyao/spec06_rv64gc/sp res_prf_p2b res_exp093_audit --strict --base-label "EXP-092"` 直接出表（每轮合入凡改了模型时序并跑 SPEC06 386 点时顺手刷新，耗时约 2 秒，`scripts/doc_lint.py` 自动检查是否落后于 `MAIN_RECORDS.md`）；**386/386 点三项槽位恒等式（总槽、`FE_EMPTY`、`SLOT_BE`）违反均为 0 次**。
 
-口径严格按第 1、4 节（含 `f26021f` 修复后的 `SLOT_REN_ROBFULL` 与 `SLOT_REN_NOPREG` 拆分）：`SLOT_REN_NOPREG`（`noPR`）、`SLOT_REN_ROBFULL`（`ROB`）与 `SLOT_IDU_NOBRTAG`（均值 `0.00%`）计入 **`BE`**，不计入 `FE`；因此 `Ret + BadSp + FE + BE = 100.0%`，`fLat + fBW = FE`，`noPR + ROB + IQ + LDQ + STQ + (flush_wait+serial 均值 0.30%) = BE`；`Mem/L1m/Core` 仅拆分 `SLOT_BE`（不含 `noPR`/`ROB`）。
+口径严格按第 1、4 节（含 `f26021f` 修复后的 `SLOT_REN_ROBFULL` 与 `SLOT_REN_NOPREG` 拆分）：`SLOT_REN_NOPREG`（`noPR`）、`SLOT_REN_ROBFULL`（`ROB`）与 `SLOT_IDU_NOBRTAG`（均值 `0.00%`）计入 **`BE`**，不计入 `FE`；因此 `Ret + BadSp + FE + BE = 100.0%`，`fLat + fBW = FE`，`noPR + ROB + IQ + LDQ + STQ + (flush_wait+serial 均值 0.29%) = BE`；`Mem/L1m/Core` 仅拆分 `SLOT_BE`（不含 `noPR`/`ROB`）。
 
 ```
 benchmark         IPC |   Ret BadSp    FE    BE | mispr wrong |  fLat   fBW |  Mem  L1m Core | noPR  ROB   IQ  LDQ  STQ | brMPKI L1dMPKI iMPKI  MLP
-400.perlbench    3.86 |  48.3  14.3  23.1  14.3 |   7.2   6.6 |   2.4  20.6 |  1.5  0.5  1.7 |  0.0 11.1  2.5  0.0  0.4 |    1.9     6.4  0.68  2.2
-401.bzip2        2.78 |  34.8  35.3  20.2   9.6 |  15.6  18.2 |   0.0  20.2 |  3.7  2.1  1.5 |  0.1  4.4  4.6  0.0  0.4 |    6.7    10.5  0.00  3.4
-403.gcc          2.47 |  30.9  10.9  35.2  23.0 |   5.4   5.1 |   1.5  33.7 | 13.6  4.6  2.6 |  0.0  6.9  6.8  0.3  8.7 |    2.2    13.1  0.51  4.1
-429.mcf          0.57 |   7.1  17.2  31.1  44.6 |   6.5  10.1 |   0.0  31.1 | 36.0 25.3  2.0 |  0.0  6.6 35.8  0.1  1.8 |   11.9   165.0  0.01  7.3
-445.gobmk        2.42 |  30.3  32.3  30.6   6.8 |  18.5  12.4 |   1.2  29.4 |  1.9  0.9  0.9 |  0.0  3.9  2.4  0.0  0.2 |    8.9     4.6  0.58  2.7
-456.hmmer        6.09 |  76.1   7.8   9.8   6.3 |   2.9   4.6 |   0.1   9.6 |  0.7  0.2  3.4 |  0.0  2.1  2.8  0.0  1.0 |    0.5     0.9  0.01  2.0
-458.sjeng        2.58 |  32.3  24.2  30.2  13.3 |  14.0   9.1 |   0.4  29.8 |  0.5  0.0  0.5 |  0.0 12.3  0.8  0.0  0.0 |    6.3     1.8  0.13  1.9
-462.libquantum   2.24 |  28.0   2.8  24.6  44.6 |   1.0   1.7 |   0.1  24.5 | 12.2 11.5  1.7 |  0.0 30.7 13.5  0.0  0.0 |    0.5    38.0  0.01 14.5
-464.h264ref      4.81 |  60.1   6.9  19.4  13.6 |   3.7   2.9 |   0.4  18.9 |  3.2  0.9  3.3 |  4.6  2.4  3.6  0.0  2.7 |    0.9     9.7  0.07  3.6
-471.omnetpp      1.15 |  14.4  13.4  17.6  54.6 |   5.9   7.2 |   1.2  16.4 |  7.3  6.2  0.8 |  0.0 46.5  5.6  0.0  2.1 |    4.0    39.8  0.17  4.3
-473.astar        1.40 |  17.5  49.8  22.4  10.3 |  23.3  24.6 |   0.0  22.4 |  1.0  0.5  0.6 |  0.0  8.7  1.3  0.0  0.0 |   17.4    24.8  0.01  3.8
-483.xalancbmk    2.52 |  31.4   7.7  31.0  29.8 |   3.9   3.5 |   2.2  28.8 |  7.3  5.4  3.6 |  0.0 18.9  9.9  0.6  0.1 |    1.6    30.1  0.30  5.5
-Mean / Geomean   2.33 |  34.3  18.5  24.6  22.6 |   9.0   8.8 |   0.8  23.8 |  7.4  4.8  1.9 |  0.4 12.9  7.5  0.1  1.4 |    5.2    28.7  0.21  4.6
-(EXP-091)        2.34 |  34.6  18.9  22.8  23.7 |   9.1   9.0 |   0.8  22.0 |  5.1  3.1  1.4 |  0.4 16.8  4.0  0.8  1.5 |    5.2    28.5  0.20  4.6
+400.perlbench    3.86 |  48.3  14.6  23.2  13.9 |   7.4   6.7 |   2.4  20.8 |  1.5  0.5  1.7 |  0.0 10.6  2.5  0.0  0.4 |    1.9     6.3  0.68  2.1
+401.bzip2        2.81 |  35.1  35.6  20.2   9.0 |  15.7  18.3 |   0.0  20.2 |  3.4  1.8  1.6 |  0.1  4.0  4.3  0.0  0.4 |    6.7    10.4  0.00  3.3
+403.gcc          2.52 |  31.5  11.1  35.4  22.0 |   5.5   5.2 |   1.4  34.0 | 13.3  4.1  2.5 |  0.0  6.3  6.4  0.3  8.8 |    2.2    13.0  0.51  4.0
+429.mcf          0.60 |   7.5  18.0  30.6  43.9 |   6.8  10.6 |   0.0  30.5 | 34.5 23.2  2.0 |  0.0  7.4 34.2  0.1  1.9 |   11.9   162.1  0.01  7.1
+445.gobmk        2.42 |  30.3  32.2  30.7   6.7 |  18.5  12.4 |   1.2  29.5 |  1.9  0.8  0.9 |  0.0  3.9  2.4  0.0  0.2 |    8.9     4.6  0.58  2.7
+456.hmmer        6.09 |  76.2   7.8   9.8   6.2 |   2.9   4.6 |   0.1   9.7 |  0.7  0.2  3.4 |  0.0  2.1  2.8  0.0  0.9 |    0.5     0.9  0.01  2.0
+458.sjeng        2.57 |  32.2  24.2  30.3  13.3 |  14.1   9.2 |   0.4  29.9 |  0.5  0.0  0.5 |  0.0 12.3  0.8  0.0  0.0 |    6.3     1.8  0.13  1.9
+462.libquantum   2.24 |  27.9   2.6  24.8  44.7 |   0.9   1.6 |   0.1  24.7 | 12.3 11.6  1.7 |  0.0 30.7 13.6  0.0  0.0 |    0.4    38.2  0.01 14.6
+464.h264ref      4.81 |  60.1   7.0  19.4  13.5 |   3.7   2.9 |   0.4  18.9 |  3.2  0.9  3.3 |  4.7  2.4  3.6  0.0  2.7 |    0.9     9.7  0.07  3.6
+471.omnetpp      1.19 |  14.9  14.0  17.6  53.5 |   6.2   7.5 |   1.2  16.4 |  6.9  5.9  0.8 |  0.0 45.7  5.5  0.0  1.9 |    4.1    39.3  0.17  4.3
+473.astar        1.41 |  17.7  50.0  22.6   9.7 |  23.4  24.7 |   0.0  22.6 |  1.0  0.5  0.6 |  0.0  8.1  1.3  0.0  0.0 |   17.4    24.5  0.01  3.8
+483.xalancbmk    2.59 |  32.4   8.0  31.3  28.3 |   4.0   3.6 |   2.1  29.3 |  6.8  4.9  3.7 |  0.0 17.7  9.6  0.6  0.1 |    1.6    30.0  0.29  5.4
+Mean / Geomean   2.36 |  34.5  18.8  24.7  22.1 |   9.1   8.9 |   0.8  23.9 |  7.2  4.5  1.9 |  0.4 12.6  7.3  0.1  1.4 |    5.2    28.4  0.21  4.6
+(EXP-092)        2.33 |  34.3  18.5  24.6  22.6 |   9.0   8.8 |   0.8  23.8 |  7.4  4.8  1.9 |  0.4 12.9  7.5  0.1  1.4 |    5.2    28.7  0.21  4.6
 
 columns (% of 8*CYCLES slots):
-  Ret/BadSp/FE/BE = level 1 (sum = 100.0%); mispr = mispredict recovery bubbles, wrong = wrong-path dispatches (both in BadSp; killed = 0.70%);
+  Ret/BadSp/FE/BE = level 1 (sum = 100.0%); mispr = mispredict recovery bubbles, wrong = wrong-path dispatches (both in BadSp; killed = 0.71%);
   fLat = ICache+ITLB miss bubbles, fBW = other frontend bubbles (fLat+fBW = FE);
   Mem/L1m/Core = SLOT_BE split by ROB head (does not include noPR/ROB);
-  noPR/ROB/IQ/LDQ/STQ = BE split by blocking resource (noPR = SLOT_REN_NOPREG, ROB = SLOT_REN_ROBFULL; flush_wait+serial = 0.30%).
+  noPR/ROB/IQ/LDQ/STQ = BE split by blocking resource (noPR = SLOT_REN_NOPREG, ROB = SLOT_REN_ROBFULL; flush_wait+serial = 0.29%).
 ```
 
 读法与关键变化：
-- **EXP-091 → EXP-092（砍 `IQ_BR` 并入 `IQ_INT0/1` + RR 级 `4-Bank × 3R/bank` 分 Bank INT PRF）仅损 `−0.36%` 换取 6 模块 Tier 1 面积 `−28.03%` / `prf` 真实 DC `−34.85%`**：全量 386/386 点 Geomean IPC **`2.3360 → 2.3277`（`−0.36%`）**，其中 5/12 基准实现正收益（`xalancbmk +1.17%`、`sjeng +0.51%`、`gobmk +0.35%`、`libquantum +0.28%`、`omnetpp +0.10%`），仅满带宽核 `hmmer −4.15%`（`6.35→6.09`）对 `4B×3R` 冲突较敏感；因分支并入 `IQ_INT0/1` 与 1 拍 RR 停泊，`IQ` 停顿由 `4.0% → 7.5%`（其中 `SPACE_INT 4.6%`），同时 `ROB` 满反由 `16.8% → 12.9%`、`LDQ` 满由 `0.8% → 0.1%`。
-- **前端（FE `24.6%`）与后端（BE `22.6%`）仍为前两大瓶颈**：后端主要由 **ROB 容量（`ROB 12.9%`）** 与 **IQ（`7.5%`，主要在 `mcf 35.8%`、`libquantum 13.5%`、`xalancbmk 9.9%`）** 构成，`noPR` 仅 `0.4%`（仅 `h264ref 4.6%` 显著），`gcc` `STQ_FULL 8.7%` 保持不变。
-- **前端取指带宽（`fBW 23.8%` / `fLat 0.8%`）**：64 KiB L1I + FDIP + L2 TLB + L2/L3 基本消灭取指延迟（`0.8%`），单拍最多 1 taken 分支截断取指块仍占主导。
-- **Bad Speculation（`18.5%`）排第三**：主导 `astar`（`49.8%`，`brMPKI 17.4`）、`bzip2`（`35.3%`）、`gobmk`（`32.3%`）与 `sjeng`（`24.2%`）。
-- **满带宽型**：`hmmer`（IPC `6.09`，`Ret 76.1%`）与 `h264ref`（IPC `4.81`，`Ret 60.1%`）受 8 宽后端与读口吞吐约束显著。
+- **EXP-092 → EXP-093（全核纯 1RW 大 SRAM 化 + L3 去 11 级空移位链 4 拍返回 + 去 `bpu_upd_free`）实现净性能拉升 `+1.22%`**：全量 386/386 点 Geomean IPC **`2.3277 → 2.3560`（`+1.22%`）**；L3 数据返回延迟由 15 拍降至真实 4 拍大幅压低 L3 敏感基准的后端等待（`BE 22.6% → 22.1%`，`Mem 7.4% → 7.2%`、`ROB 12.9% → 12.6%`、`IQ 7.5% → 7.3%`），带动 `429.mcf +5.11%`、`471.omnetpp +3.16%`、`483.xalancbmk +3.09%`、`403.gcc +1.96%`、`473.astar +1.07%`、`401.bzip2 +0.97%`；BPU `u_rec` 改 2-bank 纯 1RW 写优先仅对高分支密集负载带来微幅回撤（`458.sjeng −0.37%`、`400.perlbench −0.04%`、`445.gobmk −0.04%`）。
+- **前端（FE `24.7%`）与后端（BE `22.1%`）仍为前两大瓶颈**：后端主要由 **ROB 容量（`ROB 12.6%`）** 与 **IQ（`7.3%`，主要在 `mcf 34.2%`、`libquantum 13.6%`、`xalancbmk 9.6%`）** 构成，`noPR` 仅 `0.4%`（仅 `h264ref 4.7%` 显著），`gcc` `STQ_FULL 8.8%` 保持不变。
+- **前端取指带宽（`fBW 23.9%` / `fLat 0.8%`）**：64 KiB L1I + FDIP + L2 TLB + L2/L3 基本消灭取指延迟（`0.8%`），单拍最多 1 taken 分支截断取指块仍占主导。
+- **Bad Speculation（`18.8%`）排第三**：主导 `astar`（`50.0%`，`brMPKI 17.4`）、`bzip2`（`35.6%`）、`gobmk`（`32.2%`）与 `sjeng`（`24.2%`）。
+- **满带宽型**：`hmmer`（IPC `6.09`，`Ret 76.2%`）与 `h264ref`（IPC `4.81`，`Ret 60.1%`）受 8 宽后端与读口吞吐约束显著。

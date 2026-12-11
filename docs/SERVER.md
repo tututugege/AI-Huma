@@ -3,7 +3,7 @@
 ## 1. 机器和分工
 
 ```text
-iprc-jump（开发机，Ubuntu） ──▶ login-inband (<internal-ip>) ──▶ eda-04 ~ eda-10
+iprc-jump（开发机，Ubuntu） ──▶ login-inband (<login-inband-ip>) ──▶ eda-04 ~ eda-10
 ```
 
 | 机器 | 配置 | 用途 |
@@ -17,7 +17,7 @@ iprc-jump（开发机，Ubuntu） ──▶ login-inband (<internal-ip>) ──�
 
 ```sshconfig
 Host login-inband
-    HostName <internal-ip>
+    HostName <login-inband-ip>
     User houruyao
     IdentityFile ~/.ssh/id_ed25519
     ServerAliveInterval 30

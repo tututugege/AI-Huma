@@ -56,7 +56,7 @@ _FE_DELETED = (
 STALE_PATTERNS = [
     (r"\bLSU_PIPE_NOWD\b", "deleted env var LSU_PIPE_NOWD (default config now equals RTL)"),
     (r"\bROB_COMPACT\b", "deleted switch ROB_COMPACT (compact ROB is now the only ROB)"),
-    (r"<server-ip>", "decommissioned Aliyun server IP"),
+    (r"\b(?:\d{1,3}\.){3}\d{1,3}\b", "hardcoded IPv4 address (use SSH alias instead)"),
     (r"\b(" + _FE_DELETED + r")\b", "deleted trace-model FE_* switch (fe-2ahead / EXP-051)"),
     (r"\bME_CHECK\b", "deleted env var ME_CHECK (2026-11-16)"),
     (r"\bBPO_LOOP\b", "deleted loop predictor switch BPO_LOOP (2026-11-16)"),
