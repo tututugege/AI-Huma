@@ -2,8 +2,8 @@
 
 - **日期**：2026-12-10
 - **状态**：**已合入 `main`**
-- **分支 / 提交**：合自 `exp/lsu-split` / `rtl/lsu-split`（worktree `trace-model-lsu-split`、`rtl-lsu-split`），三仓对齐（`trace-model` `bc9cb23`、`rtl` `5398b33` + 0-cycle v3/v4 时序优化 `eb7f7d6` + 总仓库，零实验开关）
-- **工艺口径**：SMIC 12nm 9T（`ssg_v0p72_-40c_ccs`, `RVT+LVT`, `SMIC12_ULVT=0`, `0.667 ns / 1.5 GHz`），完成 Tier 1（Yosys+ABC+PrimeTime）全量 4 模块 A/B 对照与权威 Tier 2a Synopsys DC Ultra（`dc-ultra-fast`, `0.667 ns`, 16 核）`w11b` / `split v2` / `split v3` 实测（`split v4` 正在 `eda-07` 收官）
+- **分支 / 提交**：合自 `exp/lsu-split` / `rtl/lsu-split`（worktree `trace-model-lsu-split`、`rtl-lsu-split`），三仓对齐（`trace-model` `093429b`、`rtl` `6870327` + 0-cycle v3/v4 时序优化 `13a34f4` + 总仓库，零实验开关）
+- **工艺口径**：SMIC 12nm 9T（`ssg_v0p72_-40c_ccs`, `RVT+LVT`, `SMIC12_ULVT=0`, `0.667 ns / 1.5 GHz`），完成 Tier 1（Yosys+ABC+PrimeTime）全量 4 模块 A/B 对照与权威 Tier 2a Synopsys DC Ultra（`dc-ultra-fast`, `0.667 ns`, 16 核，`DC_LINK_STATUS=1`）`w11b` / `split v2` / `split v3` / `split v4` 完整实测
 
 ---
 
@@ -56,7 +56,7 @@
   1. `lp_rp` / `lp_l1` / `lp_l1b` 随路预寄存 `rawq_v / rawq_idx / rob_idx / rob_flag / mdp` 进 `pl12_q`，`lp_rawq` 以纯 FF `owns_raw` 驱动 `can_spec`（消除 `lp_cam` 前 24:1 `ldq_q` mux）；
   2. `lp_rawq` 用 4 口 `port_kill[p]` 预门控 `wr_port_en`，删去 `cam_unk` 后的 64 路 `kill_wr`；
   3. `lp_drain` / `lp_wbuf` 直接复用 `lp_ptr` 寄存态 `head_ge_q`，删去 `lp_wbuf` 内 64× 6b `j >= head_q` 比较器；
-  - `eda-07` DC Ultra `split v4` 在 DCS 阶段已压至 **WNS `−0.38 ns`（较 v2 `+130 ps`，距拆表前 `w11b` `−0.35 ns` 仅差 30 ps）、TNS `−7,262`（较 v2 −35.0%）、面积 `~222.4k µm²`（−16.7%）**。
+  - DC Ultra `split v4`（`eda-07`, `DC_LINK_STATUS=1`, `rc=0`）终值：**面积 `217,423.1 µm²`（−18.54% / −49.5k vs `w11b`，`750,437` Leaf Cells −21.0%，`44,154` FFs，`u_rawq 34.26k→31.69k` −7.5%）、WNS `−0.32 ns`（反超拆表前 `w11b` `−0.35 ns` +30 ps，较 `v2` +190 ps）、CPL `0.93 ns`（37 级）、TNS `−6,508.35`（优于 `w11b` `−6,677`，较 `v2` −41.7%，Hold 0）**，Top 10 全部拉平至 `0.92–0.93 ns`。
 
 ---
 
@@ -92,7 +92,7 @@
 | `w11b`（拆表前主线） | 266,892.7 | — | 950,171 | −0.35 | 0.96 | −6,677 | `u_ldq 103.1k / u_wb 19.2k / u_rp 10.2k / u_wake 7.0k` |
 | `split v2`（EXP-091 初合入） | 217,355.5 | **−18.56%** | 743,464 | −0.51 | 1.12 | −11,168 | `u_ldq −72.6% / u_wb −44.7% / u_rp −57.1%`，Top 10/10 在 `u_rawq` |
 | `split v3`（0-cycle 优化） | **217,225.4** | **−18.61%** | 742,806 | **−0.47** | **1.08** | **−10,187** | Kogge-Stone `has_older_unk` + `64→16\|FF\|16→1` + 叶级 `kill_exist`，旧 `1.12 ns` 路径清零 |
-| `split v4`（0-cycle 优化，`eb7f7d6`，DCS 尾段） | ~222.4k | **~−16.7%** | — | **~−0.38** | **~0.99** | **~−7,262** | `pl12_q` 预寄存 + 纯 FF `owns_raw` + 4 口 `port_kill` + `lp_wbuf` 复用 `head_ge_q`（`eda-07` 终值收官中） |
+| **`split v4`（0-cycle 优化，`13a34f4` 终值）** | **217,423.1** | **−18.54%** | **750,437** | **−0.32** | **0.93** | **−6,508.35** | **WNS/TNS/面积全面反超 `w11b`（37 级, Hold 0, `u_rawq 31.69k` −7.5%, Top 10 全平 `0.92–0.93 ns`）** |
 
 ---
 
