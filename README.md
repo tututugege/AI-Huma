@@ -13,8 +13,8 @@ AI-Huma 核心为 **8 宽超标量乱序处理器**，支持 `RV64GC`（含 `Zba
   - 64 KiB 两级 VIPT 1RW I-Cache（4 路 8-bank `256×256`）+ 8 项 PLRU L0 ITLB / 64 项 L1 ITLB + `inst_fifo` + 8 宽 RVC 预译码。
 - **后端（8 宽乱序，256 项 ROB）**：
   - `IDU → 2 级 Rename`：稀疏 `K=4` 检查点 + `ren_log` 8 宽前向 Walk 恢复 + `c.mv`/1-hop 移动消除。
-  - 分布式发射队列（`ISU`，`ISS→RR` 两拍切分，并行 `select`/`cancel`）与无阻塞执行单元（`EXU`，18 发射口：6 ALU / 2 Radix-4 Booth MUL / 1 Radix-16 Early-out DIV / 2 BRU / 5 AGU / 2 STD + 自研可综合 RV64FD FPU）。
-  - 物理寄存器堆：INT `256×64b`（24R/11W）、FP `128×64b`（11R）；ROB 采用 9-bit `{flag, idx}` 循环年龄冲刷。
+  - 分布式发射队列（`ISU`，`ISS→RR` 两拍切分，并行 `select`/`cancel`，分支融入整数队列无独立 `IQ_BR`）与无阻塞执行单元（`EXU`，18 发射口：6 ALU / 2 Radix-4 Booth MUL / 1 Radix-16 Early-out DIV / 2 BRU / 5 AGU / 2 STD + 自研可综合 RV64FD FPU）。
+  - 物理寄存器堆：INT `256×64b`（4-Bank × 3R，RR 冲突重发）/ 11W、FP `96×64b`（11R/6W）；ROB 采用 9-bit `{flag, idx}` 循环年龄冲刷。
 - **访存与三级 Cache 层次（全真 1RW）**：
   - **LSU**：64 项 `ldmeta` + 24 项物理 `ReplayQueue` + 64 项侧挂 `RawQueue`（ROB `flush_self` 自重取）/ 64 项 STQ，512 项 Store Sets + Post-DTLB 32-bit PA 违例检查，支持 L1 推测唤醒与 STLF 前递。
   - **MMU**：统一 L2 TLB（1024 项 4 路 1RW SRAM + 8 项大页 CAM）+ 16 项 Sv39 PWC，PTW 查 L1D 缺失后直连 L2。
@@ -35,7 +35,7 @@ AI-Huma 核心为 **8 宽超标量乱序处理器**，支持 `RV64GC`（含 `Zba
 ```text
 AI-Huma/
 ├── README.md, docs/          总仓库文档（导航见 docs/GUIDE.md）
-├── scripts/                  文档校验（doc_lint.py）与快速 PPA 估算（ppa_est.py）
+├── scripts/                  文档校验（doc_lint.py）与流程脚本（SMIC 12nm 综合入口见 rtl/scripts/fast_ppa.sh）
 ├── function-model/           子模块：功能模型（librefcpu）
 ├── trace-model/              子模块：时序模型与架构探索平台
 └── rtl/                      子模块：SystemVerilog 实现与 Verilator 测试台
