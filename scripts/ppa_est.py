@@ -453,7 +453,12 @@ def eval_elab(mod, files_f, by_cell, yosys_bin, slang_so, sram_mode, sram_base):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Tier 0 fast PPA estimator for AI-Huma")
+    print(
+        "WARNING: scripts/ppa_est.py is deprecated (models legacy 28nm PDK / 16-bank L1D; no 12nm PDK or L2/L3).\n"
+        "         Use rtl/scripts/fast_ppa.sh (--tier 1|2a|2b) on compute-node for authoritative 12nm PDK PPA.",
+        file=sys.stderr,
+    )
+    ap = argparse.ArgumentParser(description="Tier 0 fast PPA estimator for AI-Huma (DEPRECATED: 28nm PDK)")
     ap.add_argument("--module", default="all", help="Module name or 'all'")
     ap.add_argument("--mode", choices=["analytical", "elab", "both"], default="analytical")
     ap.add_argument("--sram-mode", choices=["real", "bb", "none"], default="real")
