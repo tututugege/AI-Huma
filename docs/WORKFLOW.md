@@ -6,7 +6,7 @@
 
 1. **`main` 上只有已验证、已对齐的东西。** 探索一律放分支 `exp/<名字>`（RTL 模块分支 `rtl/<模块>`）。
 2. **合入 `main` 的条件**：RTL 和 trace-model 同时跑通、周期逐拍对齐、第 8.1 节的检查全部通过。三个仓库一起合，不单独先放一边。
-3. **没有明确要求不提交、不推送。** 提交作者用 `tututugege <903306512@qq.com>`。
+3. **没有明确要求不提交、不推送**（唯一例外：满足第 9 节 `Fast-Track` 全部 5 条硬准入并经 `Reviewer` G3 放行的 0-cycle 纯增益改动，允许由 `merger` Worker 合入本地 `main`，但仍**严禁自动 `git push`**）。提交作者用 `tututugege <903306512@qq.com>`。
 4. **每个 commit 只做一件事**，标题写清做了什么；提交后在 [LOG.md](LOG.md) 追加一行。
 5. **每个改动附验证结果**（周期数、通过了哪些检查），写在 commit 说明和 LOG 里，不写"应该没问题"。
 
@@ -41,7 +41,7 @@
 | `soc_gate.sh` | lint_soc + AXI 单元测试 + `soc_tb` 定向测试；`--linux` 跑 BootROM → OpenSBI → Linux |
 | `riscv_tests_gate.sh`、`tools/fuzz/` | 官方 riscv-tests（152 个）、随机指令对拍 |
 | Linux | 快速：`linux_segments_cmp.sh`（26 窗，RTL 对模型的 PT / UP 指纹 + 逐条检查）；完整：`linux_gate.sh`（8 线程 `core_tb`，从复位到登录） |
-| 综合 | `scripts/fast_ppa.sh --tier 0\|1\|2a\|2b`（[EXP-071](exp/EXP-071-fast-ppa-eval.md)）；DC 签核在 `eda`（[SERVER.md](SERVER.md)） |
+| 综合 | `scripts/fast_ppa.sh --tier 0\|1\|2a\|2b\|2c`（[EXP-071](exp/EXP-071-fast-ppa-eval.md)）；日常精细时序走 **Tier 2c**（`extract_char.tcl` + `run_tier2c_dc_local.sh`，4 核标准 `compile_ultra`）+ **Tier 2b `--pt-only`**（3 分钟 `.ddc` 换血 + PT CCS 全局 STA）+ `extract_paths.tcl` 白盒 JSON；全量 DC 签核在 `eda` 夜间跑（[SERVER.md](SERVER.md)） |
 
 ### 3.3 默认就对
 
@@ -137,10 +137,12 @@
 | `fm_gate.sh`、单元测试、模型门禁（62 / 关预取 62 / C 68） | 都要 | 周期与参考逐个相等 |
 | 结构改动的等价检查 | 改写了组合逻辑结构 | 形式证明，或新旧并排随机对比（7.1 第 3 步） |
 | Linux 26 窗（`linux_segments_cmp.sh`） | 改了 RTL 或模型时序 | RTL 与模型 PT / UP 指纹全等、逐条检查 0 不一致；服务器上各窗并行 |
-| 快速综合（Tier 1，按模块） | 改了 RTL 逻辑 | 只综合改到的模块（由 `git diff` 和模块文档开头的 `rtl:` 文件列表确定），不跑 `front_top` / `back_top` 这类大顶层（一次几十分钟到一小时以上）；和 `docs/TIMING.md` 计分板上的上一次比 |
+| 真实 DC 关键路径验证（Tier 2c + Tier 2b `--pt-only`） | 改了 RTL 逻辑 | 日常改 RTL 走 `extract_char.tcl` + Tier 2c（4 核标准 `compile_ultra`，**不加 `-no_design_rule`**，`CHAR_TCL_MISSES=0`，同约束 Apples-to-Apples）+ Tier 2b `--pt-only` 换血全局 PT CCS STA（~3 分钟）；不拿 Tier 1（Yosys+PT）或 `dc-ultra-relax` 作精细关键路径放行依据；和 `docs/TIMING.md` / 基线 `.ddc` 对比 |
 | SPEC06 386 点（`PMU=1`） | 改了 trace-model 时序 | 合入前跑完，分数进 `MAIN_RECORDS.md`；顺手跑 `trace-model/scripts/pmu/spec_tma_weighted.py --strict` 刷新 `docs/PMU.md` 第 7 节（`doc_lint.py` 自动检查是否滞后） |
 
-**时序退化不拦合入，但必须说清楚**：快速综合的 WNS 或逻辑级数比上一次差了，提交说明、`MAIN_RECORDS.md` 和 `docs/TIMING.md` 里写明是哪个新加的机制带来的、新的最差路径从哪到哪、打算怎么收（或为什么接受）。没有对应机制的退化（重构、清理、改名却变差）不能合入，先查清楚。面积暂不作为门槛。只删代码、改名、不改结构的改动可以不跑快速综合，提交说明写明。
+**关键路径硬红线与面积尺度**：
+- **只卡决定 Fmax 的关键路径（WNS / CPL）**：改动后目标模块及所属顶层的最差关键路径**严禁比基线变差**（既不能拉长原顶路径，也不能让新路径反超成为更差的新瓶颈）。只要不恶化关键路径、不影响整体 Fmax，非关键路径上合理的逻辑增加或局部 TNS 轻微波动不拦合入。
+- **面积适度放宽**：合理换取性能或关键路径改善的面积增幅可接受（不作一票否决门槛），但严守全核 **100% 纯同步 1RW 大 SRAM** 红线。只删代码、改名、不改结构的改动可跳过综合，提交说明写明。
 
 ### 8.2 每晚（对当天 main 的最后一个提交）
 
@@ -158,4 +160,24 @@
 
 ### 8.4 触发方式
 
-`iprc-jump` 上的 cron 每晚触发，`iprc-jump` 只做调度：拉 main、静态编译 trace-model 与 `core_tb`、拷到 NFS、经 `login-inband` 把任务分到 `eda` 节点、早上收集结果；不在本机跑重任务。脚本和 crontab 一行放 `scripts/nightly/`（待写），用法写进 [SERVER.md](SERVER.md)。
+`iprc-jump` 上的 cron 每晚触发，`iprc-jump` 只做调度：拉 main、静态编译 trace-model 与 `core_tb`、拷到 NFS、经 `login-inband` 把任务分到 `eda` 节点、早上收集结果；不在本机跑重任务。脚本和 crontab 一行放 `scripts/nightly/`（待写），用法写进 [SERVER.md](SERVER.md)。每晚全量 `dc-ultra` 对关键子模块加 `set_ungroup false` 保留接缝，产出次日 Tier 2c/2b 复用的基线 `.ddc` 与 `*_char.tcl`。
+
+## 9. 多 Agent 协作与评审流程（Scheme C）
+
+详见 [docs/agent_flow/README.md](agent_flow/README.md) 与 [REVIEW_POLICY.md](agent_flow/REVIEW_POLICY.md)。全流程划分为 4 个角色与 2 条合入通道：
+
+| 角色 | 载体 | 职责边界 |
+|---|---|---|
+| **`Owner`** | 人类负责人 | 决定大方向与优先级、审批 `Ready-to-Merge` 队列、处理 2 轮熔断升级 |
+| **`Coordinator`** | AGY 主对话（保持轻上下文） | 拆解派活给 `Worker`、**统一调用 `Reviewer`**、管控 Plus 额度与串行合入、向 `Owner` 精简汇报；**不直接读大段 RTL 或长日志** |
+| **`Worker`** | 并行子代理（`explorer` / `rtl` / `merger`，Gemini 20x） | 在独立 `git worktree` 内干活（调研/建模/写 RTL/跑门禁/跑 Tier 2c&2b）；完成后只向 `Coordinator` 交 **5 行结单**（分支/路径、改了啥、门禁日志路径、DC 报告路径、3 个自查风险点） |
+| **`Reviewer`** | Codex Plus 只读评审官（`call_codex_review.sh`） | 默认立场 `REJECT`，只读 `packet_builder.py` 直采打包的 `review_packet.md` 与关键 diff，输出严格 JSON Schema 裁决（[verdict_schema.json](agent_flow/verdict_schema.json)） |
+
+### 9.1 放行闸门与双通道合入
+
+1. **G0（纯 `explorer` Worker，0 次 `Reviewer`）**：多 worktree 并行做 TMA/白盒分析 + 论文调研 + Oracle 理想上限；收益不够直接写负面 `EXP-xxx` 归档。
+2. **G2（`Reviewer` 铁关：准不准动 RTL）**：仅改微架构/周期时经过。`explorer` 跑完 `trace-model` 门禁 + SPEC06 386 后，由 `Coordinator` 打包送 `Reviewer` 审防作弊、1RW 合规与 ROI（单关最多 2 轮返工，超轮熔断升级 `Owner`）。纯 0-cycle RTL 优化跳过 G2。
+3. **G3（`Reviewer` 终审：`Fast-Track` vs `Ready-to-Merge`）**：`rtl` Worker 完成全部门禁、Linux 26 窗与 SMIC 12nm 真 DC（Tier 2c + Tier 2b `--pt-only`）后，由 `Coordinator` 打包送 `Reviewer` 终审：
+   - **`Fast-Track`（直通本地 `main`）**：当且仅当 `Reviewer` 签出 `verdict: "APPROVE"` **且** `fast_track_eligible: true`（满足 `trace-model`/`function-model` 0 改动、`fm_gate` 78/78 严格 0 周期差、Linux 26 窗 100% 全等、关键路径不退化且有明确纯增益、等价测试与文档 §7.3 全齐），由 `Coordinator` 派 `merger` Worker 串行 rebase 复验并合入本地 `main`（不自动 `git push`），向 `Owner` 发一行战报。
+   - **`Ready-to-Merge`（待批队列）**：任何改变周期/IPC、微架构行为或存在权衡的改动，经 `Reviewer` G3 `APPROVE` 后写入 [READY_TO_MERGE.md](READY_TO_MERGE.md)，待 `Owner` 拍板后再走第 6 节合入 `main`。
+4. **集群防撞车纪律**：所有 `Worker` 提交 `eda` 仿真或综合任务前，**必须**通过 `scripts/agent_flow/eda_lock.sh` 申请/释放节点锁（强制执行 `sim` vs `synth` 互斥、大综合独占与全集群 DC 并发上限）。

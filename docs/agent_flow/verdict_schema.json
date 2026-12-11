@@ -1,0 +1,66 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AIHumaCodexVerdict",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "gate",
+    "verdict",
+    "fast_track_eligible",
+    "timing_audit",
+    "summary",
+    "area_and_roi",
+    "blockers",
+    "risks_to_record"
+  ],
+  "properties": {
+    "gate": {
+      "type": "string",
+      "enum": ["G1", "G2", "G3"]
+    },
+    "verdict": {
+      "type": "string",
+      "enum": ["APPROVE", "REVISE", "REJECT"]
+    },
+    "fast_track_eligible": {
+      "type": "boolean",
+      "description": "True ONLY at G3 when verdict is APPROVE and ALL 5 fast-track 0-cycle pure-gain criteria are strictly verified without doubt."
+    },
+    "timing_audit": {
+      "type": "string",
+      "enum": ["PASS", "FAIL", "NA"],
+      "description": "PASS if critical path (WNS/CPL) does not regress on real SMIC 12nm DC; FAIL if critical path regresses or evidence is invalid; NA only at G1."
+    },
+    "summary": {
+      "type": "string",
+      "description": "Concise 2-4 sentence executive verdict."
+    },
+    "area_and_roi": {
+      "type": "string",
+      "description": "Objective assessment of area delta, performance/timing gain, and complexity cost."
+    },
+    "blockers": {
+      "type": "array",
+      "description": "Must be empty if verdict is APPROVE. Each item must cite concrete file:line or report evidence.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["location", "category", "issue", "required_fix"],
+        "properties": {
+          "location": { "type": "string" },
+          "category": {
+            "type": "string",
+            "enum": ["TIMING", "CORRECTNESS", "MODEL_CHEAT", "HW_1RW", "EQUIV_TEST", "CLEANLINESS", "ROI"]
+          },
+          "issue": { "type": "string" },
+          "required_fix": { "type": "string" }
+        }
+      }
+    },
+    "risks_to_record": {
+      "type": "array",
+      "description": "Non-blocking risks or non-critical-path observations to log in MAIN_RECORDS.md or 08-risk-register.md.",
+      "items": { "type": "string" }
+    }
+  }
+}

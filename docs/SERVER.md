@@ -99,8 +99,11 @@ ssh login-inband 'cd /nfs_global/S/houruyao/spec06_rv64gc/tm && find res_<tag> -
   - DC/PT `.db` 目录：`/share/personal/S/sunfengye/smic12/SMIC12_PDK/2026_Q2/9T_std_cell/`（`scc12nsfe_90sdb_9tc20_{rvt,lvt,ulvt}_ssg_v0p72_-40c_ccs.db`）；
   - Yosys Tier 1 精简 NLDM `.lib`：`/nfs_global/S/houruyao/fast_ppa_eval/smic12_lib/scc12nsfe_90sdb_9tc20_lvt_ssg_v0p72_-40c_nldm.lib`（源自 `/share/personal/S/chengshuyao/SMIC12_PDK/2026_Q2/9T_std_cell/SCC12NSFE_90SDB_9TC20_LVT_V1P0F/Liberty/0.8v/`，剥离 CCS 波形供 Yosys/ABC 映射，PrimeTime 仍直接读原版完整 CCS `.db`）；
   - SMIC 12nm VMC 内存编译器文档与配置：`/share/personal/S/sunfengye/smic12/memory-compiler-guide/`（引擎 `/eda-tools/software/synopsys/embedit/W-2024.09-SP1/bin/vmc`，1RW 库 `/eda-tools/synopsys/MemoryCompiler/SMIC12SFE/memory/v-comp_sm12n0c41p11sadcl02ms/v-comp_sm12n0c41p11sadcl02ms`）；
-  - 快速 PPA 统一入口：`rtl/scripts/fast_ppa.sh --tier 0|1|2a|2b --mod <模块> --host eda-XX`（已默认使用 SMIC 12nm，不再默认 TSMC 28nm）。
-- 同一节点上综合不和 Verilator 编译 / 仿真同时跑；综合最多 2 个并行，大模块一次 1 个（WORKFLOW 7.5）。
+  - 快速 PPA 统一入口：`rtl/scripts/fast_ppa.sh --tier 0|1|2a|2b|2c --mod <模块> --host eda-XX`（已默认使用 SMIC 12nm）：
+    - **粗筛/面积**：`--tier 0|1`（不用于精细关键路径判据）；
+    - **日常精细抠时序主力（Tier 2c + Tier 2b `--pt-only`）**：先从带接缝基线 `.ddc` 跑 `rtl/scripts/extract_char.tcl` + `extract_paths.tcl`（~2 min），再跑 `--tier 2c`（4 核标准 `compile_ultra`，**不加 `--fast`/`-no_design_rule`**，强制 `CHAR_TCL_MISSES=0`），最后用 `--tier 2b --base-ddc <基线.ddc> --replace <设计>:<新.ddc> --pt-only` 跑 ~3 min 全局 PrimeTime CCS STA；
+    - **全量签核 + 基线刷新**：夜间 `dc-ultra`（对关键子模块设 `set_ungroup false` 保留接缝）。
+- **多 Agent 集群防撞车锁**：同一节点上综合不和 Verilator 同时跑；综合最多 2 个并行，大模块一次 1 个（WORKFLOW 7.5）。所有集群重任务统一经 `scripts/agent_flow/eda_lock.sh`（`pick` / `acquire` / `release` / `status`，锁位于 `/nfs_global/S/houruyao/locks/`，默认全集群 DC 并发上限 `EDA_MAX_DC_JOBS=4`）申请节点槽位。
 
 ## 6. 每晚回归
 

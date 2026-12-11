@@ -14,7 +14,9 @@ AI-Huma/            总仓库：全项目文档（本目录）、GEMINI.md、.ag
 | 要做的事 | 看 |
 |---|---|
 | 第一次了解项目 | [../README.md](../README.md) |
-| 规则：分支、提交、正确性、合入 main 的门槛、每晚回归 | [WORKFLOW.md](WORKFLOW.md) |
+| 规则：分支、提交、正确性、综合门禁、多 Agent 协作 | [WORKFLOW.md](WORKFLOW.md) |
+| 多 Agent 协作（`Owner`/`Coordinator`/`Worker`/`Reviewer`） | [agent_flow/README.md](agent_flow/README.md)、[REVIEW_POLICY.md](agent_flow/REVIEW_POLICY.md) |
+| 待 `Owner` 批复的合入候选（`Ready-to-Merge`） | [READY_TO_MERGE.md](READY_TO_MERGE.md) |
 | 现在的性能 / 时序数字 | [MAIN_RECORDS.md](MAIN_RECORDS.md) 最新一行；rtl [09-synthesis-report.md](../rtl/docs/09-synthesis-report.md) |
 | 接下来做什么 | [TODO.md](TODO.md) |
 | 某次提交做了什么、怎么验证 | [LOG.md](LOG.md) |
@@ -23,7 +25,6 @@ AI-Huma/            总仓库：全项目文档（本目录）、GEMINI.md、.ag
 | 构建 / 运行 trace-model、它的 gate、环境变量、核参数 | trace-model [README.md](../trace-model/README.md)（索引其余文档） |
 | 写或改 RTL、跑 RTL 门禁 | rtl [docs/README.md](../rtl/docs/README.md)、[scripts/README.md](../rtl/scripts/README.md)、模块文档 [modules/](../rtl/docs/modules/) |
 | 功能模型、SPEC 检查点、Linux 镜像 | function-model [README.md](../function-model/README.md) |
-| 进行中工作的交接 | [exp/](exp/README.md) 下的 `WIP-*-handoff.md` |
 
 ## 2. 总仓库 `docs/`
 
@@ -36,6 +37,8 @@ AI-Huma/            总仓库：全项目文档（本目录）、GEMINI.md、.ag
 | [MAIN_RECORDS.md](MAIN_RECORDS.md) | 每次合入 main 一行 + "变化"一节；**当前数字的权威来源** | 每次合入 main |
 | [SERVER.md](SERVER.md) | 开发机、`login-inband`、`eda` 集群、NFS 路径、批跑与综合流程 | 环境或流程变化时 |
 | [PMU.md](PMU.md) | PMU 事件、TMA 口径 | PMU 变化时 |
+| [agent_flow/](agent_flow/README.md) | 多 Agent 协作图、`Reviewer`（Codex）宪章与 JSON Schema | 协作或评审规则变化时 |
+| [READY_TO_MERGE.md](READY_TO_MERGE.md) | `Ready-to-Merge` 待 `Owner` 批复候选队列 | 改周期/架构项过 G3 时 |
 
 `GEMINI.md` 是 AI 助手每轮遵守的红线；`.agents/skills/*/SKILL.md` 是按任务加载的操作清单（集群、探索、RTL 开发、合入 main）。
 
