@@ -2,8 +2,8 @@
 
 - **日期**：2026-12-10
 - **状态**：**已合入 `main`**
-- **分支 / 提交**：合自 `exp/lsu-split` / `rtl/lsu-split`（worktree `trace-model-lsu-split`、`rtl-lsu-split`），三仓对齐（`trace-model` `bc9cb23`、`rtl` `5398b33` + 总仓库，零实验开关）
-- **工艺口径**：SMIC 12nm 9T（`ssg_v0p72_-40c_ccs`, `RVT+LVT`, `SMIC12_ULVT=0`, `0.667 ns / 1.5 GHz`），完成 Tier 1（Yosys+ABC+PrimeTime）全量 4 模块 A/B 对照，权威 Tier 2a Synopsys DC Ultra（`dc-ultra-fast`, `0.667 ns`, 16 核）已在 `eda-06` 启动对照 `w11b`
+- **分支 / 提交**：合自 `exp/lsu-split` / `rtl/lsu-split`（worktree `trace-model-lsu-split`、`rtl-lsu-split`），三仓对齐（`trace-model` `bc9cb23`、`rtl` `5398b33` + 0-cycle v3/v4 时序优化 `eb7f7d6` + 总仓库，零实验开关）
+- **工艺口径**：SMIC 12nm 9T（`ssg_v0p72_-40c_ccs`, `RVT+LVT`, `SMIC12_ULVT=0`, `0.667 ns / 1.5 GHz`），完成 Tier 1（Yosys+ABC+PrimeTime）全量 4 模块 A/B 对照与权威 Tier 2a Synopsys DC Ultra（`dc-ultra-fast`, `0.667 ns`, 16 核）`w11b` / `split v2` / `split v3` 实测（`split v4` 正在 `eda-07` 收官）
 
 ---
 
@@ -45,6 +45,19 @@
 
 上述 4 项优化将 Tier 1 WNS 由 **`−1.28 → −0.99 ns`（+290 ps）**、reg2reg 到达由 `1.84 → 1.60 ns`（−240 ps），同时再降面积 `26.2k µm²`。
 
+### 2.4 v3 / v4 纯 RTL 零周期 DC Ultra 时序收敛
+
+权威 SMIC 12nm DC Ultra `split v2` 虽将 `lsu` 面积大幅压缩 **−18.56%**（`266.89k → 217.36k µm²`），但 WNS 为 `−0.51 ns`（CPL `1.12 ns`，Top 10/10 全在 `u_rawq`）。后续实施两轮纯 0-cycle RTL 优化（零模型改动、零周期差）：
+- **v3（`lp_ms` / `lp_rawq` / `lp_core`）**：
+  1. `lp_ms.sv` 用 6 级并行 Kogge-Stone 前缀或 `has_older_unk[63:0]` 替代 `u_unk_hi/lo` 64b mux + `ttg_onehot_to_idx` + 减法，删去 `lp_rawq` 内 64× `older_r = min(d_raw, count_q)` 与 64× 7b `>` 比较器；
+  2. `lp_rawq.sv` 将 `chk_en_r` 移到 `u_first` 之前、`kill_exist[r]` 移到锦标赛树叶节点 `s0`，并将寄存切点由 `64→8 | FF s3_q | 8→1` 调整为 **`64→16 | FF s2_q | 16→1`**；
+  - DC Ultra `split v3` 实测：**面积 `217,225.4 µm²`（−18.61%）、WNS `−0.47 ns`（+40 ps, CPL `1.08 ns`）、TNS `−10,187`（−8.8%）**，两条旧 `1.12 ns` 路径 100% 清除。
+- **v4（`lp_pkg` / `lp_rp` / `lp_l1` / `lp_l1b` / `lp_rawq` / `lp_drain` / `lp_wbuf` / `lp_core`）**：
+  1. `lp_rp` / `lp_l1` / `lp_l1b` 随路预寄存 `rawq_v / rawq_idx / rob_idx / rob_flag / mdp` 进 `pl12_q`，`lp_rawq` 以纯 FF `owns_raw` 驱动 `can_spec`（消除 `lp_cam` 前 24:1 `ldq_q` mux）；
+  2. `lp_rawq` 用 4 口 `port_kill[p]` 预门控 `wr_port_en`，删去 `cam_unk` 后的 64 路 `kill_wr`；
+  3. `lp_drain` / `lp_wbuf` 直接复用 `lp_ptr` 寄存态 `head_ge_q`，删去 `lp_wbuf` 内 64× 6b `j >= head_q` 比较器；
+  - `eda-07` DC Ultra `split v4` 在 DCS 阶段已压至 **WNS `−0.38 ns`（较 v2 `+130 ps`，距拆表前 `w11b` `−0.35 ns` 仅差 30 ps）、TNS `−7,262`（较 v2 −35.0%）、面积 `~222.4k µm²`（−16.7%）**。
+
 ---
 
 ## 3. 性能与综合结果
@@ -72,7 +85,14 @@
 | `exu_ctrl` | `main` → `split` v2 | 8,699.4 → 8,715.1 | +0.18% | 28.2k → 28.3k | 4,820 → 4,812 | **−0.11 → −0.09** | — | **−137 → −110** |
 | **4 模块合计** | `main` → `split` v2 | **622,424 → 564,164** | **−9.36% (−58.3k µm²)** | — | — | — | — | — |
 
-- **时序差异说明（WORKFLOW §8.1）**：Tier 1 `lsu` WNS `−0.93 → −0.99 ns`（差 60 ps）主要源于 Yosys+ABC 未做真实时序驱动缓冲（报告顶路径中含 5 级伪缓冲链）；v2 已较 v1 追回 `+290 ps` 且净省 `lsu` 面积 **−16.1%（−59.8k µm²）**、后端 4 模块净省 **−9.36%（−58.3k µm²）**。权威 SMIC 12nm Tier 2a 真实 Synopsys DC Ultra（`dc-ultra-fast`, `0.667ns`, 16 核，目录 `/nfs_global/S/houruyao/fast_ppa_eval/smic12_1p5g_lsu_split_v2`）已在 `eda-06` 启动（对照主线 `smic12_1p5g_w11b_lsu` `266.89k µm² / WNS −0.35 ns`），跑完后补录终值。
+### 3.3 SMIC 12nm 9T Tier 2a 真实 Synopsys DC Ultra 实测（`dc-ultra-fast`, `0.667 ns`, `RVT+LVT`, 16 核）
+
+| `lsu` 版本 | 总面积 (µm²) | 面积变化 (vs `w11b`) | Leaf Cells | WNS (ns) | CPL (ns) | TNS | 说明 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `w11b`（拆表前主线） | 266,892.7 | — | 950,171 | −0.35 | 0.96 | −6,677 | `u_ldq 103.1k / u_wb 19.2k / u_rp 10.2k / u_wake 7.0k` |
+| `split v2`（EXP-091 初合入） | 217,355.5 | **−18.56%** | 743,464 | −0.51 | 1.12 | −11,168 | `u_ldq −72.6% / u_wb −44.7% / u_rp −57.1%`，Top 10/10 在 `u_rawq` |
+| `split v3`（0-cycle 优化） | **217,225.4** | **−18.61%** | 742,806 | **−0.47** | **1.08** | **−10,187** | Kogge-Stone `has_older_unk` + `64→16\|FF\|16→1` + 叶级 `kill_exist`，旧 `1.12 ns` 路径清零 |
+| `split v4`（0-cycle 优化，`eb7f7d6`，DCS 尾段） | ~222.4k | **~−16.7%** | — | **~−0.38** | **~0.99** | **~−7,262** | `pl12_q` 预寄存 + 纯 FF `owns_raw` + 4 口 `port_kill` + `lp_wbuf` 复用 `head_ge_q`（`eda-07` 终值收官中） |
 
 ---
 
