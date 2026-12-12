@@ -59,3 +59,18 @@ flowchart TD
    - `verdict == APPROVE && fast_track_eligible == true` → 派 `merger` Worker 串行 rebase 复验，走 **`Fast-Track`** 合入本地 `main`（不自动 `git push`）；
    - `verdict == APPROVE && fast_track_eligible == false` → 写入 [../READY_TO_MERGE.md](../READY_TO_MERGE.md) 等 `Owner` 批复；
    - `verdict == REVISE` → `Coordinator` 将 `blockers` 转发原 `Worker` 整改，最多再审 1 轮（第 2 轮仍不过熔断升级 `Owner`）。
+
+## 5. 多模块波次合批模式（Wave-Batched Flow，避免重复跑整核门禁）
+
+当同一波次存在多个**正交纯 0-cycle 模块**优化（如同属后端或存储子系统的互不重叠模块）时，为避免每个模块反复触发整核 `lint` / `fm_gate` / Linux 26 窗与顶层 PT 拼装造成时间叠加，采用**开发期轻门禁并行 + 合批后一次全量签核**模式：
+
+1. **开发期并行（各模块独立 worktree，零整核重跑）**：
+   - 先查基线 `*_char.tcl` 识别所有晚到外部输入端口（避免改动后再返工下推晚到信号）；
+   - 单模块只跑定向等价对拍（`tests/<mod>_*eq` + 故障注入）+ 单目录 `scripts/lint.sh <mod_dir>`（常规与 `-DSYNTHESIS`）；
+   - 复用共享基线 `.ddc` 与既有 `*_char.tcl`，单跑 New 侧 Tier 2c DC（4 核标准 `compile_ultra` + DRC）核验单模块 WNS/TNS/面积。
+2. **波次合批与一次性整核验证**：
+   - 全部模块完成开发后，统一合入同一波次分支（如 `rtl/wave-<N>`）；
+   - **仅跑 1 遍**整核 `scripts/agent_flow/eda_run_gate.sh`（全仓 `doc_lint` + `lint` + 8 线程 `fm_gate` + 3 机分片 `linux26`）；
+   - **仅跑 1 遍**联合 `--replace` 顶层 Tier 2b `--pt-only` 拼装（一次替换同顶层多个子模块 `.ddc`，验证全局 WNS/CPL/TNS 与跨模块接缝交互）；
+   - 打包 **1 次** `packet_builder.py --gate G3` 交 `Reviewer`（Codex）终审后整批合入 `main`。
+3. **收益**：将 4 模块串行/重复全门禁与多轮拼装的累计耗时压缩至约 **45 分钟**，同时完整保留单模块等价证明、整核功能/周期对齐与顶层 PrimeTime CCS 签核红线。
