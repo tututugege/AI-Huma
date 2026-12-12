@@ -1,6 +1,6 @@
 # AI-Huma 多 Agent 协作与评审流程
 
-> 角色分工：**Owner**（负责人，定方向并审批 `Ready-to-Merge`）· **Coordinator**（AGY 主对话，保持轻上下文，只管派活、调用 `Reviewer` 与汇报）· **Worker**（Gemini 20x 并行子代理：`explorer` / `rtl` / `merger`，在独立 worktree 执行任务）· **Reviewer**（Codex Plus 只读评审官，默认 `REJECT`，把守关键放行闸门）。
+> 角色分工：**Owner**（负责人，定方向并审批 `Ready-to-Merge`）· **Coordinator**（AGY 主对话，保持轻上下文，只管派活、调用 `Reviewer` 与汇报）· **Worker**（Gemini 20x 并行子代理：`explorer` / `rtl` / `merger`，在独立 worktree 执行任务）· **Reviewer**（Codex Plus 只读评审官，遵循 `APPROVE-with-nits` 宪章把守关键放行闸门）。
 
 ## 1. 组件清单
 
