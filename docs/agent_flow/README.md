@@ -9,8 +9,9 @@
 | [REVIEW_POLICY.md](REVIEW_POLICY.md) | `Reviewer`（Codex）防御性审查宪章（关键路径红线、面积适度放宽、1RW 底线、`Fast-Track` 5 条硬准入） |
 | [verdict_schema.json](verdict_schema.json) | `codex exec --output-schema` 强制结构化 JSON 裁决契约 |
 | [../READY_TO_MERGE.md](../READY_TO_MERGE.md) | `Ready-to-Merge` 待批队列（所有改周期/微架构改动经 `Reviewer` G3 放行后入队待 `Owner` 批复） |
-| `scripts/agent_flow/eda_lock.sh` | NFS 集群节点互斥锁（`sim` vs `synth` 互斥、大综合独占、全集群 DC 并发上限、自动挑空闲节点） |
-| `scripts/agent_flow/packet_builder.py` | 从 git diff、DC QoR/`paths_top.json`、SPEC06 与门禁日志直采客观证据生成 `review_packet.md` |
+| `scripts/agent_flow/eda_lock.sh` | NFS 集群节点互斥锁（`sim` vs `synth` 互斥、大综合独占、全集群 DC 并发上限、自动挑空闲节点与 `--exclude` 分片） |
+| `scripts/agent_flow/eda_run_gate.sh` | 一键 256 核 `eda` 远程门禁入口（`doc_lint` / `lint` / 8 线程 46.7s `fm_gate` / 3 机分片 `linux26`，自动加锁与清 `/tmp`），详见 [scripts/agent_flow/README.md](../../scripts/agent_flow/README.md) |
+| `scripts/agent_flow/packet_builder.py` | 从 git diff（含完整内嵌 unified diff 与候选 SHA 核验）、DC QoR/`--extra-qor`/`paths_top.json`（含具体起终点）、SPEC06 与门禁日志直采客观证据生成自包含 `review_packet.md` |
 | `scripts/agent_flow/call_codex_review.sh` | 只读调用 `/home/houruyao/.local/bin/codex exec -s read-only`，含串行锁、2 轮熔断与限额优雅挂起 |
 
 ## 2. 配套 SMIC 12nm 高速真实 DC 综合路径
@@ -54,7 +55,7 @@ flowchart TD
 
 1. **G0（纯 `explorer` Worker，0 次 `Reviewer` 消耗）**：多 worktree 跑 TMA + 论文调研 + Oracle 理想上限，收益不够直接写负面 `EXP-xxx` 归档。
 2. **G2（`Reviewer` 铁关：准不准动 RTL）**：`explorer` 完成硬件忠实 `trace-model` + SPEC06 386 + 时序早筛 → `Coordinator` 跑 `packet_builder.py --gate G2` → `call_codex_review.sh --gate G2`。*(纯 0-cycle RTL 优化跳过 G2 直进阶段 3。)*
-3. **G3（`Reviewer` 终审：`Fast-Track` vs `Ready-to-Merge`）**：`rtl` Worker 完成全门禁 + Linux 26 窗 + Tier 2c/2b 真 DC（关键路径不退化）→ `Coordinator` 跑 `packet_builder.py --gate G3` → `call_codex_review.sh --gate G3`：
+3. **G3（`Reviewer` 终审：`Fast-Track` vs `Ready-to-Merge`）**：`rtl` Worker 先在独立实验分支（`rtl/*` / `exp/*`）做本地 commit 绑定候选 SHA（含新增测试脚本，严禁动 `main` 或 `push`），并在 `eda` 集群并行跑完全门禁（编译/`lint`/`eq_test`/`fm_gate`/Linux 26 窗）+ Tier 2c/2b 真 DC（关键路径不退化）→ `Coordinator` 跑 `packet_builder.py --gate G3`（内嵌完整 diff 与所有日志/QoR）→ `call_codex_review.sh --gate G3`：
    - `verdict == APPROVE && fast_track_eligible == true` → 派 `merger` Worker 串行 rebase 复验，走 **`Fast-Track`** 合入本地 `main`（不自动 `git push`）；
    - `verdict == APPROVE && fast_track_eligible == false` → 写入 [../READY_TO_MERGE.md](../READY_TO_MERGE.md) 等 `Owner` 批复；
    - `verdict == REVISE` → `Coordinator` 将 `blockers` 转发原 `Worker` 整改，最多再审 1 轮（第 2 轮仍不过熔断升级 `Owner`）。

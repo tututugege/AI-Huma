@@ -2,19 +2,16 @@
 name: ai-huma-eda
 description: >-
   Use this skill whenever running large-scale tests, SPEC06 evaluations, multi-config DSE,
-  long RTL/Linux simulations, or Yosys/DC synthesis on the eda compute cluster from the
-  iprc-jump dev machine, or when building static binaries for eda nodes.
+  Verilator builds/lint/eq_test/fm_gate, long RTL/Linux simulations, or Yosys/DC synthesis
+  on the eda compute cluster from the iprc-jump dev machine, or when building static binaries for eda nodes.
 ---
 
 # eda 集群
 
-权威说明见 [docs/SERVER.md](../../../docs/SERVER.md)（机器、NFS 目录、编译、SPEC、Linux、综合）。要点：
+权威配置、目录与耗时基准见 [docs/SERVER.md](../../../docs/SERVER.md)，一键门禁与集群锁脚本见 [scripts/agent_flow/README.md](../../../scripts/agent_flow/README.md)。核心铁律：
 
-1. **多节点高并发扇出（能拆必拆，禁止单节点排队）**：只在 `eda-04` ~ `eda-10` 跑重任务（`144C`/`72C`/五台 `256C`）；`login-inband` 只中转；`iprc-jump` 只编打包与轻量门禁。起任务前用 SERVER.md 第 4 节命令一次探明所有节点负载和空闲内存，按机器空闲核数与内存同时扇出到多台节点后台并行，同时可在 `iprc-jump` 上并发跑 lint / 文档 / 小门禁以掩盖等待时间：
-   - **SPEC06 386 点 / 多配置 DSE**：把 `jobs95.txt` 拆片或把多个对比配置分摊到 3–6 台空闲 `eda` 节点同时跑，最慢的点（`mcf` / `gcc`，按每进程约 3 GB 算）排在最前，单节点用 `xargs -P 32~64` 吃满。
-   - **RTL Linux 26 窗对齐**：将 `SEGS`（如 `s01..s09`、`s10..s18`、`s19..s26`）拆给 3–4 台空闲 `eda` 节点同时跑；`core_tb` 必开 8 线程（`CORE_VOPT="--threads 8"` + `-Wl,--whole-archive -lpthread -Wl,--no-whole-archive -latomic`）。
-   - **多模块 Yosys / DC 综合**：每个模块（以及新旧基线对照）分别投递到不同空闲 `eda` 节点并行（遵守单节点规则：大模块一次 1 个、小模块最多 2 个并行，综合绝不与 Verilator 同机混跑防 OOM）。
-2. **给 `eda` 的二进制**：`-march=x86-64-v3 -mtune=generic` + 静态链接（SERVER.md 第 3 节）；`eda` 的 Python 是 3.6。
-3. **SPEC**：先查已有结果；带 `PMU=1`；`DS3_CONFIG` 必传，`DS3_OUT` 用节点本地 `/tmp` 并每个 worker 独立；结果写回 NFS `spec06_rv64gc/tm/res_<tag>/`；算分按 SERVER.md 第 4 节（调和加权 CPI、几何平均）。
-4. **长时间任务**用 `setsid nohup ... &` 在各目标节点后台并发启动，短间隔统一轮询或汇总状态，不要串行等待单个节点或占着终端。
-5. **综合**：Yosys 用 NFS 上的 oss-cad-suite，DC / PrimeTime 用 `/eda-tools`；同一节点不和 Verilator 同时跑，综合最多 2 个并行、大模块一次 1 个。
+1. **所有重任务统一走 `eda-04`~`eda-10` + `eda_lock.sh`**：`login-inband` 只中转；`iprc-jump` 仅做轻载编辑与调度。所有集群任务须用 `scripts/agent_flow/eda_lock.sh`（`pick` / `acquire` / `release`）加锁并用 `trap` 释放；同一节点绝不混跑 `sim` 与 `synth`，小综合单机 ≤2、大综合独占、全集群 DC ≤4。
+2. **RTL 编译与全门禁（首选一键脚本）**：直接调 `bash scripts/agent_flow/eda_run_gate.sh --rtl-dir <worktree> --out-dir <dir> --gates doc_lint,lint,fm_gate,linux26`（自动挑空闲 `sim` 节点、加载 `/nfs_global/S/houruyao/tools/env_verilator.sh` 与 20 GiB 共享 `ccache`、并行跑 `lint` + 8 线程 LPT 46.7s `fm_gate`、轮询分片跑 3 机 Linux 26 窗并自动清 `/tmp` 放锁）。手动调试细节见 `docs/SERVER.md` §3.1。
+3. **跨节点/跨机兼容**：`eda-06..10`（Sapphire Rapids）编供 `eda-04..05`（Cascade Lake）复用的二进制须带 `-march=x86-64-v3 -mtune=generic`；若从 `iprc-jump` 跨机编译则须额外 `-static`（多线程加 `-Wl,--whole-archive -lpthread -Wl,--no-whole-archive -latomic`）。`eda` 默认 Python 3.6，`source env_verilator.sh` 后切换至 3.11.18。
+4. **SPEC06 / 多配置 DSE**：先查已有结果再跑；必带 `PMU=1` 与 `DS3_CONFIG`，`DS3_OUT` 放节点本地 `/tmp` 并用完删；将 `mcf`/`gcc` 等重程序排前并扇出到 3–6 台 `sim` 节点（`setsid nohup ... &`）；按 `SERVER.md` §4 调和加权 CPI / 几何平均算分。
+5. **Yosys / DC / PrimeTime 综合**：统一经 `rtl/scripts/fast_ppa.sh`（默认 SMIC 12nm RVT+LVT，`SMIC12_ULVT=0`）；日常精细时序走 Tier 2c（4 核标准 `compile_ultra` 含 DRC，`CHAR_TCL_MISSES=0`）+ Tier 2b `--pt-only`（~3 min）。

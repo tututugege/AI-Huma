@@ -10,7 +10,7 @@
 #   eda_lock.sh status
 #   eda_lock.sh acquire --host eda-05 --kind small_synth|big_synth|sim --tag <job_tag> [--ttl 14400]
 #   eda_lock.sh release --host eda-05 --tag <job_tag>
-#   eda_lock.sh pick --kind small_synth|big_synth|sim [--min-avail-gb 80] [--nodes "eda-04 eda-05 ..."]
+#   eda_lock.sh pick --kind small_synth|big_synth|sim [--min-avail-gb 80] [--nodes "eda-04 ..."] [--exclude "eda-06 ..."]
 set -euo pipefail
 
 LOCK_DIR="/nfs_global/S/houruyao/locks"
@@ -161,11 +161,13 @@ echo \"LOCK_ACQUIRED \$lock_file (cluster_dc=\${new_dc}/$MAX_DC_JOBS)\"
     KIND="small_synth"
     MIN_AVAIL="80"
     NODES="$DEFAULT_NODES"
+    EXCLUDE=""
     while [ $# -gt 0 ]; do
       case "$1" in
         --kind)         KIND="$2"; shift 2 ;;
         --min-avail-gb) MIN_AVAIL="$2"; shift 2 ;;
         --nodes)        NODES="$2"; shift 2 ;;
+        --exclude)      EXCLUDE="$2"; shift 2 ;;
         *) echo "ERROR: unknown arg $1" >&2; exit 1 ;;
       esac
     done
@@ -174,8 +176,10 @@ echo \"LOCK_ACQUIRED \$lock_file (cluster_dc=\${new_dc}/$MAX_DC_JOBS)\"
 mkdir -p '$LOCK_DIR'
 now=\$(date +%s)
 for n in $NODES; do
+  case ' $EXCLUDE ' in *\" \$n \"*) continue ;; esac
   (
     busy=0
+    small_cnt=0
     for f in '$LOCK_DIR'/\${n}__*.lock; do
       [ -f \"\$f\" ] || continue
       exp=\$(awk -F= '/^EXPIRES=/{print \$2}' \"\$f\")
@@ -183,8 +187,11 @@ for n in $NODES; do
       k=\$(awk -F= '/^KIND=/{print \$2}' \"\$f\")
       if [ '$KIND' = 'sim' ] && [ \"\$k\" != 'sim' ]; then busy=1; fi
       if [ '$KIND' = 'big_synth' ]; then busy=1; fi
-      if [ '$KIND' = 'small_synth' ] && [ \"\$k\" != 'small_synth' ]; then busy=1; fi
+      if [ '$KIND' = 'small_synth' ]; then
+        if [ \"\$k\" != 'small_synth' ]; then busy=1; else small_cnt=\$((small_cnt + 1)); fi
+      fi
     done
+    if [ '$KIND' = 'small_synth' ] && [ \$small_cnt -ge $MAX_SMALL_PER_NODE ]; then busy=1; fi
     if [ \$busy -eq 1 ]; then exit 0; fi
     info=\$(ssh -n -o ConnectTimeout=3 -o BatchMode=yes \$n 'awk \"{print \\\$1}\" /proc/loadavg; free -g | awk \"NR==2{print \\\$7}\"' 2>/dev/null) || exit 0
     load=\$(echo \"\$info\" | sed -n '1p')

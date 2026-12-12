@@ -8,9 +8,9 @@ iprc-jump（开发机，Ubuntu） ──▶ login-inband (<login-inband-ip>) ─
 
 | 机器 | 配置 | 用途 |
 |---|---|---|
-| `iprc-jump` | 9950X3D 16C/32T、60 GiB、1.8T NVMe | 编辑、短编译、lint、小门禁（`run_gate` / `fm_gate`）、给 `eda` 静态打包、每晚回归的调度（WORKFLOW 8.4） |
+| `iprc-jump` | 9950X3D 16C/32T、60 GiB、1.8T NVMe | 轻载编辑、代码阅读、调度与评审；必要时短编译/静态打包（重编译与门禁优先上 `eda`） |
 | `login-inband` | 集群登录节点 | 只做中转、看 NFS、分发任务；**不跑重任务** |
-| `eda-04` ~ `eda-10` | `eda-04` 144C/1.5TB、`eda-05` 72C、`eda-06..10` 各 256C | SPEC、DSE、长跑 RTL / Linux、Yosys / DC 综合；只有这几台挂 `/nfs_global`（`eda-01..03` 没有） |
+| `eda-04` ~ `eda-10` | `eda-04` 144C/1.5TB（Cascade Lake）、`eda-05` 72C、`eda-06..10` 各 256C（Sapphire Rapids） | Verilator 编译与门禁（`lint`/`eq_test`/`fm_gate`）、SPEC、DSE、长跑 RTL / Linux、Yosys / DC 综合；只有这几台挂 `/nfs_global`（`eda-01..03` 没有） |
 | Mac | — | Homebrew `verilator` 5.052、`yosys` + yosys-slang（`~/personal/yosys-slang/build/slang.so`）；没有 PrimeTime / DC / TSMC 库 |
 
 `iprc-jump` 的 `~/.ssh/config` 已配好免密：
@@ -52,6 +52,8 @@ Host eda-*
 | `linux_ckpt_rv64gc/tools/` | `ckpt2image.py`、`ckpt2stub.py`、`align_check.py`（已兼容 Python 3.6） |
 | `lin38/a.out` | 静态 function-model（切检查点时必须显式传 `--image <img.bin>`） |
 | `tools/oss-cad-suite/` | Yosys + yosys-slang |
+| `tools/verilator-5.052/`、`tools/cxx_env/`、`tools/env_verilator.sh`、`tools/ccache/` | `eda` 原生 Verilator 5.052 + GCC 13.3.0 + Clang/LLVM 18.1.8 + lld + 20 GiB 共享 ccache + Python 3.11.18 一键环境（`-march=x86-64-v3`，`eda-04..10` 通用） |
+| `tools/softfloat/softfloat.a`、`tools/fm-55affa0-x64c1/`、`tools/progs_rv64gc/` | Linux x86-64 RISC-V SoftFloat、预编译可移植 `librefcpu.a`（`FM_REV=55affa0`）、预同步 66 个 `build/progs` 缓存 |
 | `tools/spike/bin/{spike,fm_spike64}` | 静态 Spike 和带 `--diff` 的 function-model |
 | `fast_ppa_eval/`、`smic12_sram_db/`（旧归档 `dc28_*/`、`tsmc28_sram_db/`） | 快速 PPA 基线（默认 SMIC 12nm）、SMIC12 SRAM 库（不拷离集群） |
 | `rv32imab_ckpt*/` | 旧 rv32 检查点（`rv32-legacy` 用） |
@@ -64,7 +66,67 @@ Host eda-*
 - trace-model：`make -j16 BUILD_DIR=build_eda EXTRA_CXXFLAGS="-march=x86-64-v3 -mtune=generic" LDFLAGS="-static -lz -lstdc++fs"`，拷到 `spec06_rv64gc/tm/bin/<名字>`。
 - `core_tb`（RTL Linux 用）：`THREADS=8 bash scripts/build_soc64_linux.sh $PWD/build/core64lin`，再在 `obj/` 下静态链接：`g++ -static -pthread core_tb.o fp_dpi.o verilated.o verilated_threads.o [verilated_dpi.o] Vsoc_top__ALL.a ../SimDDR.o ../PhysMemory.o "$FMDIR/librefcpu.a" "$FMDIR/lib/softfloat/softfloat.a" "$DS3_LIB" -lz -lpthread -latomic -o ../core_tb_static`（多线程静态链接需 `-Wl,--whole-archive -lpthread -Wl,--no-whole-archive`）。
 - `iprc-jump` 上跑 Verilator 前先 `export PATH="$HOME/rv64spec/verilator_src/bin:$PATH"`（系统的 5.020 编不过）。
-- `eda` 上的 `python3` 是 3.6：脚本不用 `:=`、`match`。
+- `eda` 系统默认 `python3` 是 3.6（脚本不用 `:=`、`match`）；`source /nfs_global/S/houruyao/tools/env_verilator.sh` 后切换到 Python 3.11.18。
+
+### 3.1 在 `eda` 集群上直接跑 Verilator 编译、`lint`、`eq_test` 与 `fm_gate`
+
+> **推荐一键入口**：日常门禁直接使用 `scripts/agent_flow/eda_run_gate.sh`（自动挑空闲 `sim` 节点加锁、同步到统一 `/tmp/ai_huma_gate_work` 保持 `ccache` 100% 命中、并行跑 `lint` + 8 线程 LPT 排序 `fm_gate`、轮询分片跑 3 机 Linux 26 窗并自动释放锁，用法见 [scripts/agent_flow/README.md](../scripts/agent_flow/README.md)）。以下为手动调试参考：
+
+1. **先加 `sim` 锁**（严禁与综合同机混跑，`trap` 保证释放）：
+
+```bash
+NODE=$(bash scripts/agent_flow/eda_lock.sh pick --kind sim --min-avail-gb 100)
+bash scripts/agent_flow/eda_lock.sh acquire --host "$NODE" --kind sim --tag <job_tag>
+# 结束后务必释放：bash scripts/agent_flow/eda_lock.sh release --host "$NODE" --tag <job_tag>
+```
+
+2. **同步代码到节点本地 `/tmp/<work>` 并加载环境**（构建过程走本地磁盘与本地 `CCACHE_TEMPDIR=/tmp/ccache_tmp_$USER`，缓存对象共享于 NFS `CCACHE_DIR=/nfs_global/S/houruyao/tools/ccache`、`20G`、`CCACHE_NOHASHDIR=1`、`CCACHE_BASEDIR=/tmp`、`CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_mtime,include_file_ctime`；跨 worktree 复用同一 `TM_DIR`/`DS3_DIR` 或统一 `/tmp` 目录前缀可避免 `-DDS3_CFG_PATH` 宏变化导致 PCH 失效）：
+
+```bash
+ssh "$NODE" '
+set -euo pipefail
+source /nfs_global/S/houruyao/tools/env_verilator.sh
+cd /tmp/<work>/rtl
+
+# 注意：function-model 55affa0 提交的是 macOS arm64 softfloat.a，Linux 首次构建必须先放入预编好的 fm 缓存（或覆盖 $SOFTFLOAT_A）
+mkdir -p build
+cp -a /nfs_global/S/houruyao/tools/fm-55affa0-x64c1 build/fm-55affa0-x64c1
+
+# 1) 全量 lint（含 lint_chip / lint_soc）
+LINT_JOBS=32 bash scripts/lint.sh
+
+# 2) 原语/模块等价测试
+make prims
+
+# 3) 推荐极速组合：编译 8 线程 FM+SVA+ASSERT+XINIT core_tb（--verilate-jobs 16 + --build-jobs 64，跨 eda-04..10 通用）
+#    （已验证 FmCheck 在 eval() 屏障外主线程串行执行、fp_dpi.cpp 带 g_sf_mtx 锁，多线程 100% 线程安全）
+SOC_FM=1 SOC_SVA=1 SOC_ASSERT=1 SOC_XINIT_UNIQUE=1 JOBS=64 \
+  CORE_VOPT="--threads 8 --verilate-jobs 16" \
+  CORE_COPT="-O2 -march=x86-64-v3 -mtune=generic" \
+  CORE_OUT="$PWD/build/core_fm_sva_t8" bash tb/core/build.sh
+
+# 4) 78 测 fm_gate（8 线程 core_tb + JOBS=24，直接复用 NFS 缓存 progs；~46.7s 完成，相比单线程提速 6.68×）
+JOBS=24 TTG_PROGS=/nfs_global/S/houruyao/tools/progs_rv64gc \
+  bash scripts/fm_gate.sh "$PWD/build/core_fm_sva_t8/obj/core_tb" /tmp/<work>/fm_gate_out
+
+# 5) 8 线程 Linux core_tb（已通过 LD_RUN_PATH 嵌入 /nfs_global/S/houruyao/tools/cxx_env/lib，无需 -static 即可在 eda-04..10 直接运行）
+THREADS=8 JOBS=64 CORE_COPT="-O2 -march=x86-64-v3 -mtune=generic" \
+  bash scripts/build_soc64_linux.sh "$PWD/build/core64lin_t8"
+'
+```
+
+3. **实测耗时参考（`eda-06`，256C Xeon Gold 6448H，Verilator 5.052 + GCC 13.3.0 + Clang 18.1.8 + 共享 NFS ccache）**：
+
+| 任务 | 并发度 / 参数 | 实测墙钟耗时 | 结果 / 命中率 |
+|---|---|---|---|
+| `scripts/lint.sh`（41 目录 + `lint_chip` + `lint_soc`） | `LINT_JOBS=32` | **130.5 s**（受单线程整片 `lint_soc` 下界约束） | 0 warnings/errors |
+| `tb/core/build.sh`（FM+SVA+ASSERT+XINIT，单线程，冷 ccache） | `JOBS=64`（中载/重载） | **152.2 s**（冷本地）/ **310.0 s**（节点负载 158，verilate 209.9s + cxx 96.0s） | 0/140 命中 |
+| `tb/core/build.sh`（FM+SVA+ASSERT+XINIT，热 ccache） | `--verilate-jobs 1` vs `16` vs `32` vs `64`（`JOBS=64`） | **133.8 s** / **111.8 s** / **106.3 s** / **109.5 s**（C++ 编译+链接 **3.2–4.3 s**；改 1 `.sv` 热编 **112.7 s**） | **140/140（100% Direct 命中）**（跨不同 `TM_DIR` 时因 `-DDS3_CFG_PATH` 改变 PCH 仅命中 5/140，建议统一 `TM_DIR`/`DS3_DIR`） |
+| `tb/core/build.sh`（FM+SVA+ASSERT+XINIT，**`--threads 8`**，冷 ccache） | `JOBS=64` + `--verilate-jobs 16` | **146.2 s**（verilate 103.1s + cxx 41.2s + skipmask 2.0s） | 0/142 首次填充共享 ccache |
+| `scripts/fm_gate.sh`（78 测，全开 FM+SVA+ASSERT+XINIT，单线程） | `THREADS=1`, `JOBS=48` | **312.4 s** | 78/78 PASS，0 周期差异 |
+| `scripts/fm_gate.sh`（78 测，全开 FM+SVA+ASSERT+XINIT，**8 线程**） | `THREADS=8`, `JOBS=24` | **46.7 s**（**6.68× 加速**；Top 5 长尾：`pf-stress` 43.0s、`coremark` 32.0s、`timer-mmio` 29.0s、`memory-stress-small` 28.0s、`itt-dispatch` 19.0s） | **78/78 PASS，0 周期差异**，0 FM/SVA 异常 |
+| `scripts/build_soc64_linux.sh`（`THREADS=8`） | `JOBS=64` | **141.5 s** | `core_tb` 可独立运行 |
+| `scripts/build_progs.sh`（原生 LLVM 18 编 66 个裸机测） | 串行 | **15.9 s** | 66/66，与 `iprc-jump` 逐拍一致 |
 
 `iprc-jump` 本机路径：Linux 镜像 `~/rv64spec/linux_j.bin`；Spike `~/rv64spec/riscv-isa-sim/`；riscv-tests `~/qimeng1-serial-regression/source/baremetal/riscv-tests`。
 
