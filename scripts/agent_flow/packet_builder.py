@@ -35,21 +35,42 @@ def run_cmd(cmd, cwd=None):
 def git_diff_summary(repo_dir, base_ref):
     if not os.path.isdir(repo_dir):
         return {"exists": False}
-    rc, head, _ = run_cmd(["git", "rev-parse", "--short", "HEAD"], cwd=repo_dir)
-    rc2, branch, _ = run_cmd(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=repo_dir)
-    # Include both committed delta vs base_ref and uncommitted working tree changes
+    _, head, _ = run_cmd(["git", "rev-parse", "--short", "HEAD"], cwd=repo_dir)
+    _, head_full, _ = run_cmd(["git", "rev-parse", "HEAD"], cwd=repo_dir)
+    _, base_sha, _ = run_cmd(["git", "rev-parse", "--short", base_ref], cwd=repo_dir)
+    _, head_subj, _ = run_cmd(["git", "log", "-1", "--format=%s"], cwd=repo_dir)
+    _, branch, _ = run_cmd(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=repo_dir)
+    # Include committed delta vs base_ref, uncommitted working tree changes, and untracked files
     _, stat_committed, _ = run_cmd(["git", "diff", "--stat", base_ref + "..HEAD"], cwd=repo_dir)
     _, stat_wt, _ = run_cmd(["git", "diff", "--stat"], cwd=repo_dir)
+    _, stat_staged, _ = run_cmd(["git", "diff", "--cached", "--stat"], cwd=repo_dir)
     _, files_committed, _ = run_cmd(["git", "diff", "--name-only", base_ref + "..HEAD"], cwd=repo_dir)
     _, files_wt, _ = run_cmd(["git", "diff", "--name-only"], cwd=repo_dir)
-    files = sorted(set([x for x in (files_committed.splitlines() + files_wt.splitlines()) if x.strip()]))
+    _, files_staged, _ = run_cmd(["git", "diff", "--cached", "--name-only"], cwd=repo_dir)
+    _, untracked_raw, _ = run_cmd(["git", "ls-files", "--others", "--exclude-standard"], cwd=repo_dir)
+    untracked = sorted([x for x in untracked_raw.splitlines() if x.strip()])
+    files = sorted(set([
+        x for x in (files_committed.splitlines() + files_staged.splitlines() + files_wt.splitlines() + untracked)
+        if x.strip()
+    ]))
+    # Harvest unified diff (base_ref..HEAD + working tree) so review_packet.md is self-contained
+    _, diff_committed, _ = run_cmd(["git", "diff", base_ref + "..HEAD"], cwd=repo_dir)
+    _, diff_wt, _ = run_cmd(["git", "diff", "HEAD"], cwd=repo_dir)
     return {
         "exists": True,
         "head": head,
+        "head_full": head_full,
+        "base_sha": base_sha,
+        "head_subj": head_subj,
         "branch": branch,
         "changed_files": files,
+        "untracked_files": untracked,
         "stat_committed": stat_committed,
+        "stat_staged": stat_staged,
         "stat_wt": stat_wt,
+        "diff_committed": diff_committed,
+        "diff_wt": diff_wt,
+        "has_uncommitted": bool(stat_wt or stat_staged or untracked),
         "is_clean_vs_base": len(files) == 0,
     }
 
@@ -104,10 +125,14 @@ def main():
     ap.add_argument("--gate-log", action="append", default=[], help="name=path pairs for gate logs (repeatable)")
     ap.add_argument("--base-qor", default=None, help="Baseline DC qor.rpt for apples-to-apples comparison")
     ap.add_argument("--new-qor", default=None, help="New DC qor.rpt")
+    ap.add_argument("--extra-qor", action="append", default=[], help="label=path pairs for additional DC/PT qor.rpt (e.g. fmax/pt-stitch)")
     ap.add_argument("--char-summary", default=None, help="Tier 2c timing_summary.txt (checked for CHAR_TCL_MISSES)")
     ap.add_argument("--base-paths-json", default=None, help="Baseline white-box paths_top.json")
     ap.add_argument("--new-paths-json", default=None, help="New white-box paths_top.json")
     ap.add_argument("--prev-verdict", default=None, help="Previous Codex verdict JSON if this is round 2 revision")
+    ap.add_argument("--max-diff-bytes", type=int, default=65536, help="Max bytes of unified diff embedded per repo (default 65536)")
+    ap.add_argument("--gate-tail-lines", type=int, default=40, help="Lines tailed per gate log (default 40)")
+    ap.add_argument("--gate-code-sha", default=None, help="Optional RTL commit SHA where full sim/DC gates ran (for doc-only follow-up check)")
     ap.add_argument("--out", required=True, help="Output review_packet.md path")
     args = ap.parse_args()
 
@@ -146,6 +171,26 @@ def main():
         and not rtl_g.get("is_clean_vs_base", True)
     )
     lines.append("- **Fast-Track 前置条件（仅 RTL 变动，TM/FM 零改动）**: `%s`" % ("CANDIDATE" if fast_track_pre else "NO (Ready-to-Merge)"))
+    # Auto-verify doc-only delta if --gate-code-sha or gate_meta RTL_CODE_SHA is provided
+    code_sha = args.gate_code_sha
+    if not code_sha:
+        for item in args.gate_log:
+            if "=" in item:
+                gn, gp = item.split("=", 1)
+                if gn == "gate_meta" and os.path.isfile(gp):
+                    m = re.search(r"^RTL_CODE_SHA=([0-9a-fA-F]+)", open(gp, "r", errors="replace").read(), re.M)
+                    if m:
+                        code_sha = m.group(1)
+                        break
+    if code_sha and os.path.isdir(rtl_dir):
+        rc_nc, non_doc, _ = run_cmd(["git", "diff", "--name-only", code_sha + "..HEAD", "--", ":!*.md"], cwd=rtl_dir)
+        rc_dc, doc_ch, _ = run_cmd(["git", "diff", "--name-only", code_sha + "..HEAD", "--", "*.md"], cwd=rtl_dir)
+        non_doc_list = [x for x in non_doc.splitlines() if x.strip()] if rc_nc == 0 else ["<git-err>"]
+        doc_list = [x for x in doc_ch.splitlines() if x.strip()] if rc_dc == 0 else []
+        is_doc_only = (rc_nc == 0 and len(non_doc_list) == 0 and not rtl_g.get("has_uncommitted"))
+        lines.append("- **纯文档补丁门禁复用核验（脚本直采 `git diff %s..HEAD -- ':!*.md'`）**: `%s`（非 `.md` 变动文件=%d，`.md` 变动=%s）" % (
+            code_sha[:8], "DOC_ONLY_VERIFIED (允许沿用 %s 仿真/DC 门禁，仅须 HEAD 跑 doc_lint)" % code_sha[:8] if is_doc_only else "NON_DOC_CHANGED",
+            len(non_doc_list), ", ".join(doc_list) if doc_list else "无"))
     lines.append("")
 
     if args.prev_verdict and os.path.isfile(args.prev_verdict):
@@ -163,19 +208,45 @@ def main():
         lines.append("*(警告：未提供 `--design-notes`，请从严审查)*")
     lines.append("")
 
-    lines.append("## 2. 客观代码变更清单（`git diff --stat`）")
+    lines.append("## 2. 客观代码变更清单与完整 Diff（脚本直采，自包含供只读审阅）")
     for label, g, d in [("function-model", fm_g, fm_dir), ("trace-model", tm_g, tm_dir), ("rtl", rtl_g, rtl_dir)]:
         if not g.get("is_clean_vs_base", True):
             lines.append("### `%s` (`%s`)" % (label, d))
+            lines.append("- **Candidate HEAD**: `%s` (`%s`) on branch `%s` (base `%s`: `%s`)" % (
+                g.get("head_full", "?"), g.get("head_subj", ""), g.get("branch", "?"),
+                args.base_ref, g.get("base_sha", "?")))
+            lines.append("- **Worktree Clean (all changes committed)**: `%s`" % (
+                "NO (has uncommitted/untracked files)" if g.get("has_uncommitted") else "YES"))
             lines.append("```text")
             if g.get("stat_committed"):
                 lines.append("[Committed vs %s]\n%s" % (args.base_ref, g["stat_committed"]))
+            if g.get("stat_staged"):
+                lines.append("[Staged]\n%s" % g["stat_staged"])
             if g.get("stat_wt"):
                 lines.append("[Working Tree]\n%s" % g["stat_wt"])
+            if g.get("untracked_files"):
+                lines.append("[Untracked Files]\n" + "\n".join(g["untracked_files"]))
             lines.append("```")
             lines.append("核心变动文件路径（供按需精准抽查）：")
-            for f in g.get("changed_files", [])[:30]:
+            for f in g.get("changed_files", [])[:40]:
                 lines.append("- `%s/%s`" % (d, f))
+            combined_diff = ""
+            if g.get("diff_committed"):
+                combined_diff += g["diff_committed"]
+            if g.get("diff_wt"):
+                if combined_diff:
+                    combined_diff += "\n# --- Uncommitted working-tree diff ---\n"
+                combined_diff += g["diff_wt"]
+            if combined_diff:
+                truncated = len(combined_diff.encode("utf-8", errors="ignore")) > args.max_diff_bytes
+                diff_snippet = combined_diff[:args.max_diff_bytes]
+                lines.append("")
+                lines.append("#### 内嵌 Unified Diff (`%s`, %d bytes%s)" % (
+                    label, len(combined_diff.encode("utf-8", errors="ignore")),
+                    ", truncated to %d bytes" % args.max_diff_bytes if truncated else ""))
+                lines.append("```diff")
+                lines.append(diff_snippet)
+                lines.append("```")
             lines.append("")
 
     lines.append("## 3. SMIC 12nm 真实 DC 关键路径与面积对比（脚本直采）")
@@ -218,17 +289,38 @@ def main():
         lines.append("*(未提供 DC QoR 报告；若为 G3 审查，须拒绝放行)*")
     lines.append("")
 
+    if args.extra_qor:
+        lines.append("### 补充 DC / PT QoR 对比（Fmax 探测 / Tier 2b 全局拼装）")
+        lines.append("| 标签 | WNS (ns) | CPL (ns) | TNS (ns) | Viol | Cell Area (um^2) | Leaf Cells | 文件与 SHA256 |")
+        lines.append("|---|---:|---:|---:|---:|---:|---:|---|")
+        for item in args.extra_qor:
+            lbl, qp = item.split("=", 1) if "=" in item else (os.path.basename(item), item)
+            eq = parse_dc_qor(qp)
+            if eq:
+                lines.append("| %s | `%s` | `%s` | `%s` | `%s` | `%s` | `%s` | `%s` (`%s`) |" % (
+                    lbl, eq["wns"], eq["cpl"], eq["tns"], eq["viol_paths"], eq["cell_area"], eq["leaf_cells"], eq["path"], eq["sha"]))
+            else:
+                lines.append("| %s | MISSING | — | — | — | — | — | `%s` |" % (lbl, qp))
+        lines.append("")
+
     bp = parse_paths_json(args.base_paths_json)
     np = parse_paths_json(args.new_paths_json)
     if bp or np:
-        lines.append("### 白盒 Top 关键路径热点（`paths_top.json`）")
+        lines.append("### 白盒 Top 关键路径热点与具体起终点（`paths_top.json`）")
         for lbl, pj in [("Baseline", bp), ("New", np)]:
             if not pj:
                 continue
             lines.append("- **%s** (`%s`, sha256: `%s`):" % (lbl, pj["path"], pj["sha"]))
             for h in pj["hotspots"]:
-                lines.append("  - `%s`: worst_slack=`%.4f ns`, levels=`%d`, count=`%d`" % (
+                lines.append("  - Hotspot `%s`: worst_slack=`%.4f ns`, levels=`%d`, count=`%d`" % (
                     h["pair"], h["worst_slack"], h["worst_levels"], h["count"]))
+            for idx, p in enumerate(pj["top_paths"][:5], 1):
+                sp = p.get("startpoint", p.get("start", "?"))
+                ep = p.get("endpoint", p.get("end", "?"))
+                sl = p.get("slack", "?")
+                lv = p.get("levels", p.get("depth", "?"))
+                ar = p.get("arrival", p.get("data_arrival", "?"))
+                lines.append("  - Top#%d: `%s` -> `%s` | slack=`%s`, arrival=`%s`, levels=`%s`" % (idx, sp, ep, sl, ar, lv))
         lines.append("")
 
     if args.spec_summary and os.path.isfile(args.spec_summary):
@@ -247,7 +339,7 @@ def main():
             else:
                 gname, gpath = os.path.basename(item), item
             if os.path.isfile(gpath):
-                tail = "\n".join(open(gpath, "r", errors="replace").read().splitlines()[-15:])
+                tail = "\n".join(open(gpath, "r", errors="replace").read().splitlines()[-args.gate_tail_lines:])
                 lines.append("### %s (`%s`, sha256: `%s`)" % (gname, gpath, sha256_file(gpath)))
                 lines.append("```text")
                 lines.append(tail)
