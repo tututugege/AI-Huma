@@ -5,12 +5,12 @@
 ## 待做：SMIC 12nm DC 时序收敛（整核 1.3–1.5+ GHz 提频）
 
 权威口径：自 2026-12-01（EXP-077）起默认切换为 **Synopsys DC `W-2024.09-SP2` + SMIC 12nm 9T（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，`RVT+LVT`，`SMIC12_ULVT=0`，`compile_ultra`；VMC 真实 SRAM 宏库见 `/share/personal/S/sunfengye/smic12/memory-compiler-guide`）**；日常快速迭代统一使用四层 PPA 入口 `rtl/scripts/fast_ppa.sh`（Tier 0 秒级 SRAM 估算 + Tier 1 `Yosys SMIC12 LVT + PrimeTime CCS STA` + Tier 2a/2b DC 快速与 `.ddc` 增量拼装，详见 [rtl/docs/09-synthesis-report.md](../rtl/docs/09-synthesis-report.md) §15–23 与 [exp/EXP-071-fast-ppa-eval.md](exp/EXP-071-fast-ppa-eval.md)）。
-- **已完成阶段**：EXP-062..075（TSMC 28nm 多轮收敛 + 全核 1RW SRAM 化 + `ISS→RR` 拆拍）+ EXP-076..079（三级全真 1RW Cache + 512 项 Store Sets + PRF Phase 1 收敛）+ **EXP-080..093（SMIC 12nm 9T + 17 颗 VMC 真实 SRAM 宏 + Wave 1–12 连续收敛 + EXP-091 LSU 拆表 `−16.1%` + EXP-092 分 Bank INT PRF 6 模块净省 `−28.0% / −175.8k µm²` + EXP-093 全核 100% 纯 1RW 大 SRAM 化 / L3 去 11 级空移位链省 `22,880 FFs` / `rob −0.09 ns` / `tlb_mmu −0.12 ns` / SPEC06 `+1.22%` 至 `2.3560`）** + **`RTM-001`（`rob` 纯 0-cycle 关键路径、边界输出锥与蝶形/桶形入队重构，Tier 2c `reg2reg +160 ps` / WNS `+7.6 ps`，`u_rob` 退出 `back_top` Top-100 `12→0`）**。
+- **已完成阶段**：EXP-062..075（TSMC 28nm 多轮收敛 + 全核 1RW SRAM 化 + `ISS→RR` 拆拍）+ EXP-076..079（三级全真 1RW Cache + 512 项 Store Sets + PRF Phase 1 收敛）+ **EXP-080..093（SMIC 12nm 9T + 17 颗 VMC 真实 SRAM 宏 + Wave 1–12 连续收敛 + EXP-091 LSU 拆表 `−16.1%` + EXP-092 分 Bank INT PRF 6 模块净省 `−28.0% / −175.8k µm²` + EXP-093 全核 100% 纯 1RW 大 SRAM 化 / L3 去 11 级空移位链省 `22,880 FFs` / `rob −0.09 ns` / `tlb_mmu −0.12 ns` / SPEC06 `+1.22%` 至 `2.3560`）** + **`RTM-001`（`rob` 纯 0-cycle 关键路径、边界输出锥与蝶形/桶形入队重构，Tier 2c `reg2reg +160 ps` / WNS `+7.6 ps`，`u_rob` 退出 `back_top` Top-100 `12→0`）** + **`RTM-002`（`tlb_mmu` DTLB+ITLB 纯 0-cycle 组合重构，DTLB `u_dtlb +110 ps / −9.08%`，ITLB `u_core +220 ps / −8.15%`，全核净省 `−3,318 µm²`）**。
 - **下一阶段待攻克瓶颈**：
 
 | 方向 / 模块 | 当前状态与关键路径线索 | 优化方向 / 做完标准 |
 |---|---|---|
-| **Core 真实 SMIC 12nm DC 提频攻坚（1.3–1.5+ GHz）** | **EXP-090（Wave 12）与 `RTM-001`（`rob` 纯 0-cycle）已合入 `main`**：`front_top(real)` 达 `−0.39 ns / 0.99 ns`（I-Cache 100% 退出 Top 6，仅剩 BPU 非热恢复/训练路径），`back_top` 中 `u_rob` 已退出 Top-100（`12→0`，整块 WNS 锁定 `u_lsu` `−0.6123 ns`），4 处环形队列去显式 `count_q`，`rob→ren` 与 `l2_bingo_pht` 完成 1 拍切分 | 下一轮候选：① `bpu` 非热恢复/训练路径（`u_rf_rec`、`train_t1_rc_q → u_ftb1/u_wrb`）切链；② `back_top`（`lsu`/`ren`/`isu`）与 `mem_top`（`tlb`/`l2_bank`）Tier 2c + Tier 2b `--pt-only` 定向切链；③ 整核 `dc-ultra` 签核 |
+| **Core 真实 SMIC 12nm DC 提频攻坚（1.3–1.5+ GHz）** | **EXP-090（Wave 12）、`RTM-001`（`rob`）与 `RTM-002`（`tlb_mmu`）已合入 `main`**：`front_top(real)` 达 `−0.3034 ns / 0.9072 ns`（I-Cache/ITLB 已退离顶路径，仅剩 BPU 非热恢复/训练路径），`back_top` 中 `u_rob` 已退出 Top-100（`12→0`）且 `u_dtlb` 提速 `+110 ps`（整块 WNS 锁定 `u_lsu` `−0.6123 ns`），4 处环形队列去显式 `count_q`，`rob→ren` 与 `l2_bingo_pht` 完成 1 拍切分 | 下一轮候选：① `bpu` 非热恢复/训练路径（`u_rf_rec`、`train_t1_rc_q → u_ftb1/u_wrb`）切链；② `back_top`（`lsu`/`ren`/`isu`）与 `mem_top`（`l2_bank`）Tier 2c + Tier 2b `--pt-only` 定向切链；③ 整核 `dc-ultra` 签核 |
 
 ## 待做：验证与对齐
 
