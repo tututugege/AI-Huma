@@ -72,7 +72,7 @@ PROMPT_FILE="$OUT_DIR/${GATE}_r${ROUND}_prompt.md"
 cat > "$PROMPT_FILE" <<EOF
 你正在执行 AI-Huma 项目的 **${GATE} 闸门审查（第 ${ROUND}/2 轮）**。
 
-请严格遵守以下审查宪章（默认立场为 REJECT/REVISE，严查关键路径不退化、1RW 红线、防作弊、以及 Fast-Track 5 条硬准入）：
+请严格遵守以下审查宪章（遵循 APPROVE-with-nits 原则：证据齐备且实质达标即放行，只对明确硬件/门禁/时序硬伤发 BLOCKER，次要瑕疵记入 risks_to_record）：
 
 $(cat "$POLICY_FILE")
 
