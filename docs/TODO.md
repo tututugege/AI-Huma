@@ -10,7 +10,7 @@
 
 | 方向 / 模块 | 当前状态与关键路径线索 | 优化方向 / 做完标准 |
 |---|---|---|
-| **Core 真实 12nm PDK DC 提频攻坚（1.3–1.5+ GHz）** | **EXP-090（Wave 12）、`RTM-001`（`rob`）、`RTM-002`（`tlb_mmu`）、`FT-001`（`l2_bank`）与 `RTM-003`（`ren`）已合入 `main`**：`front_top(real)` 达 `−0.3034 ns / 0.9072 ns`（I-Cache/ITLB 已退离顶路径，仅剩 BPU 非热恢复/训练路径），`back_top` 中 `u_rob` 已退出 Top-100（`12→0`）、`u_dtlb` 提速 `+110 ps`、`u_ren` reg2reg 提速 `+79.1 ps` / TNS 净省 `+2,584 ns`（整块 WNS 锁定 `u_lsu` `−0.6123 ns`），`mem_top` 中 `g_bank` 已退出 Top-100（`97→0`，整块 WNS `−0.6827 ns` 锁定 `u_l3/u_pf`） | 下一轮候选（采用 [agent_flow/README.md](agent_flow/README.md) §5 波次合批模式）：① `bpu` 非热恢复/训练路径（`u_rf_rec`、`train_t1_rc_q → u_ftb1/u_wrb`）切链；② `back_top`（`lsu`/`isu`/`dispatch`）与 `mem_top`（`u_l3/u_pf`、`l2_cache` 分发链；Nightly 全量 DC/PT 复核 `rd_push_v` 压摆率与 `u_rob→u_ftq_ibuf` 接缝缓冲）Tier 2c + Tier 2b `--pt-only` 定向切链；③ 整核 `dc-ultra` 签核 |
+| **Core 真实 12nm PDK DC 提频攻坚（1.3–1.5+ GHz）** | **EXP-094（三顶层完整 12nm PDK DC/PT 基线已更新）已合入 `main`**：`front_top(real)` PT `−0.31 ns / 0.92 ns`（面积 `896.5k µm²` `−15.1k`，Cells `−6.4%`），`back_top` PT `−0.62 ns / 1.23 ns`（DC CPL `1.22 ns`，面积 `700.3k µm²` `−2.3k`），`mem_top` PT **`−0.56 ns / 1.17 ns`（+130 ps，TNS −21.7%~−31.0%，面积 `−19.5k µm²`，Cells −11.4%）**，全核净减 `−36.9k µm²` 且最差瓶颈由 `mem_top −0.69 ns` 改善至 `back_top −0.62 ns` | 下一轮候选（采用 [agent_flow/README.md](agent_flow/README.md) §5 波次合批模式）：① `bpu` 非热恢复/训练路径（`u_rf_rec`、`train_t1_rc_q → u_ftb1/u_wrb`）切链；② `back_top`（`lsu`/`isu`/`iss_rr`/`exu_ctrl`）与 `mem_top`（`l3_cache` `dn_ar_q` / `up_b_head_q`）Tier 2c + Tier 2b `--pt-only` 定向切链；③ 整核 `dc-ultra` 签核 |
 
 ## 待做：验证与对齐
 
