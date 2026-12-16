@@ -23,26 +23,29 @@ PACKET=""
 OUT_DIR=""
 WORKDIR="$REPO_ROOT"
 ROUND="1"
-MODEL=""
+MODEL="${CODEX_MODEL:-gpt-6.3-astra}"
+PROVIDER="${CODEX_PROVIDER:-}"
 
 usage() {
   cat <<EOF
 Usage: $(basename "$0") --gate G1|G2|G3 --packet <review_packet.md> --out-dir <dir> [options]
   --workdir <dir>   Working directory for codex read-only inspection (default: $REPO_ROOT)
   --round <1|2>     Review round number (rounds > 2 trip circuit-breaker -> exit 76)
-  --model <name>    Optional override for codex -m <model>
+  --model <name>    Optional override for codex -m <model> (default: $MODEL)
+  --provider <name> Optional override for codex -c model_provider=<name> (default: $PROVIDER; "" for ChatGPT login)
 EOF
 }
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --gate)    GATE="$2"; shift 2 ;;
-    --packet)  PACKET="$2"; shift 2 ;;
-    --out-dir) OUT_DIR="$2"; shift 2 ;;
-    --workdir) WORKDIR="$2"; shift 2 ;;
-    --round)   ROUND="$2"; shift 2 ;;
-    --model)   MODEL="$2"; shift 2 ;;
-    -h|--help) usage; exit 0 ;;
+    --gate)     GATE="$2"; shift 2 ;;
+    --packet)   PACKET="$2"; shift 2 ;;
+    --out-dir)  OUT_DIR="$2"; shift 2 ;;
+    --workdir)  WORKDIR="$2"; shift 2 ;;
+    --round)    ROUND="$2"; shift 2 ;;
+    --model)    MODEL="$2"; shift 2 ;;
+    --provider) PROVIDER="$2"; shift 2 ;;
+    -h|--help)  usage; exit 0 ;;
     *) echo "ERROR: Unknown argument: $1" >&2; exit 1 ;;
   esac
 done
@@ -90,7 +93,13 @@ $(cat "$PACKET")
 3. 最终回复**必须严格符合提供的 JSON Schema**（\`gate\` 必须填 \`"${GATE}"\`）。
 EOF
 
+if [ "$PROVIDER" = "packy" ] && [ -z "${PACKY_API:-}" ] && [ -f "$HOME/.bashrc" ]; then
+  _packy_line="$(grep -E '^export PACKY_API=' "$HOME/.bashrc" | head -n 1 || true)"
+  [ -n "$_packy_line" ] && eval "$_packy_line"
+fi
+
 CODEX_ARGS=(exec -s read-only --ephemeral -C "$WORKDIR" --output-schema "$SCHEMA_FILE" -o "$VERDICT_JSON")
+[ -n "$PROVIDER" ] && CODEX_ARGS+=(-c "model_provider=$PROVIDER")
 [ -n "$MODEL" ] && CODEX_ARGS+=(-m "$MODEL")
 CODEX_ARGS+=(-)
 
@@ -98,7 +107,7 @@ CODEX_ARGS+=(-)
 exec 8>"$SERIAL_LOCK"
 flock 8
 
-echo "[$(date +%T)] Invoking Reviewer (Codex, $GATE round $ROUND/2)..."
+echo "[$(date +%T)] Invoking Reviewer (Codex provider=${PROVIDER:-chatgpt} model=${MODEL:-default}, $GATE round $ROUND/2)..."
 "$CODEX_BIN" "${CODEX_ARGS[@]}" < "$PROMPT_FILE" > "$CODEX_LOG" 2>&1
 rc=$?
 
