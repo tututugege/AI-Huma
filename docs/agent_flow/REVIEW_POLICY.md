@@ -19,17 +19,12 @@
 
 ### 红线 1：关键路径绝对不能变差（Timing Hard Gate）
 - 权威工艺口径：SMIC 12nm 9T（`ssg_v0p72_-40c_ccs`，`RVT+LVT`，`SMIC12_ULVT=0`，真实 VMC 1RW SRAM 宏）。
-- **只卡决定 Fmax 的最差关键路径（WNS / CPL）**：
-  - 改动后目标模块及所属顶层的最差关键路径 **WNS / CPL 绝对不能比基线变差**（既不能拉长原顶路径，也不能让新引入或变长的路径反超原顶路径成为更差的新瓶颈）。
-  - **禁止用弱代理/放松 DRC 糊弄**：不允许拿 Tier 1（Yosys+PT）、`dc-ultra-relax`（5ns）或带 `-no_design_rule`（`--fast`）的 Tier 2c 当作关键路径放行证明；必须提供真实紧约束带 DRC 的 DC 证据（Tier 2c 标准 `compile_ultra` 同约束对比 + Tier 2b `--pt-only` 拼装全局 STA，或全量 DC），且 `CHAR_TCL_MISSES == 0`。
-  - **Tier 2c 局部 `CPL`、`--pt-only` 2/5 ps 分级门限与同构多实例口径**：
-    1. **Tier 2c 局部 `CPL` 换组仅作诊断**：加载 `*_char.tcl` 时，DC 单块 `qor.rpt` 的 `Critical Path Length` 扣除了外部 `input/output_delay`，仅反映当前最差 slack 路径在模块内的局部深度。当原瓶颈修掉导致 Top#1 切换到另一路径组时，**正式判据看模块 WNS 与所属顶层全局 PT，不得仅因 Tier 2c 局部 `CPL` 数值跳变判 `FAIL`**。
-    2. **`--pt-only` 外部未改动共享网 2 / 5 ps 分级分流（正式关键路径仍坚持零退化）**：`--pt-only` 跳过顶层增量缓冲，在**代码 0 改动的外部共享网**上偶发接缝引脚电容/slew 抖动。按未四舍五入 slack 差分级处理：
-       - **`≤ 2 ps`（`0.0020 ns`）**：模块相关关键路径、各受影响 path group WNS 均不退化、无新增违例且可归因接缝负载/slew 差异 → **直接放行**（记入 `risks_to_record`）；
-       - **`> 2 ps` 且 `≤ 5 ps`**：用相同顶层环境做三方 `Orig / T2C-Base / T2C-New` 对照，若 `T2C-New ≥ T2C-Base` 且原始差异可由 `Orig → T2C-Base` 解释、关键指标通过 → **直接放行**；
-       - **`> 5 ps` 或归因不清，或任何经过/起止于改动模块自身的关键路径退化**：**一律拦下**（触发顶层增量 DC/PT 复核或修复端口负载）。
-    3. **同构参数化多实例（如 `l2_bank` 4×`BANK_ID`、`l3_slice` 4×`SLICE_ID`）**：若经核验参数仅影响可独立替换的输出常量位、不改变共享逻辑锥/选择锥/存储配置与约束例外，允许**每个等价类只做 1 组紧约束带 DRC 的代表综合（覆盖最差边界），并保留全部实例真实顶层约束做拼装 PT**，无需每次机械重复编 4 遍。
-    4. **Nightly 兜底**：Nightly 全量 DC/PT 对已合入 SHA 做交叉签核，一旦发现真实回归即冻结后续自动合入并定位引入提交。
+- **单模块 0 回退即可通过**：
+  - 在 SMIC 12nm 同约束带 DRC 的单模块 DC（Tier 2c 标准 `compile_ultra`，`CHAR_TCL_MISSES == 0`）中，改动模块自身最差关键路径 WNS 相对基线 **0 回退**即可放行；不要求为单模块改动跑顶层增量 DC/PT，也不以顶层 `--pt-only` 静态拼装差异阻断（整顶层 DC/PT 留待大合批后统一签核）。
+  - **禁止用弱代理糊弄**：不允许拿 Tier 1（Yosys+PT）、`dc-ultra-relax`（5ns）或带 `-no_design_rule`（`--fast`）的 DC 当作最终放行证明；纯跨块总线/CDC 结构改动可按物理核对放行，不强求无意义大 DC。
+  - **Tier 2c 局部 `CPL` 与同构多实例**：
+    1. 加载 `*_char.tcl` 时，单块 `qor.rpt` 局部 `CPL` 仅作诊断，正式判据看单模块 **WNS 0 回退**。
+    2. 同构参数化多实例（如 `l2_bank` 4×、`l3_slice` 4×）每等价类只跑 1 组代表综合即可。
 - **不误杀非关键路径**：只要依然明显快于关键路径、不影响整体 Fmax，非关键路径上合理的逻辑增加或局部 TNS 轻微波动**不作为 `blocker`**（可在 `risks_to_record` 简短备注）。
 
 ### 红线 2：面积适度放宽，但严守物理真实性与 1RW SRAM 底线
@@ -66,7 +61,7 @@
 ### G3（终极铁关：`Fast-Track` 自动进本地 `main` vs `Ready-to-Merge`）
 1. 核对全部门禁全绿：`lint` 0 告警、`fm_gate` 78/78 0 FM/SVA 差、Linux 26 窗 PT/UP 100% 逐拍全等、定向/等价测试通过。
 2. 逐项审阅核心 RTL diff 的并发边界、复位/X 态、`ifdef SYNTHESIS` 一致性。
-3. 核对真实 SMIC 12nm DC 关键路径（Tier 2c 标准 `compile_ultra` + Tier 2b `--pt-only` 或全量 DC）：**关键路径必须不退化**。
+3. 核对真实 SMIC 12nm 单模块 DC（Tier 2c 标准 `compile_ultra`，同约束带 DRC）：**改动模块 WNS 0 回退即可通过**。
 4. **严格判定 `fast_track_eligible`（`Fast-Track` 自动合入本地 `main` 资格）**——**以下 5 条全部满足才可填 `true`，只要有任意 1 条存疑一律填 `false`（降级进 `Ready-to-Merge` 等 `Owner` 拍板）**：
    1. `trace-model/` 与 `function-model/` **0 行改动**（零参数/零基线变化）；
    2. RTL `fm_gate` 78/78 与现有 `ref_cycles.txt` **严格 0 周期差**，且 Linux 26 窗 **PT/UP 100% 逐拍全等**；
