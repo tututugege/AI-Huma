@@ -10,7 +10,7 @@
 
 | 方向 / 模块 | 当前状态与关键路径线索 | 优化方向 / 做完标准 |
 |---|---|---|
-| **Core 真实 SMIC 12nm DC 提频攻坚（1.3–1.5+ GHz）** | **`core_tile`（`0.667 ns`, `3.643 mm²`, 231 宏）+ `l3_subsys`（`1.000 ns`, `13.646 mm²`, 132 宏）16C 顶层标准 DC 基线已全部完成（`rtl @ 5f18feb`）**：① **`l3_subsys` 已收敛至 `1.07 ns`**（`l3_slice` 从 `1.32 → 1.05 ns` 宏读回清零，Top-100 `100/100` 全落 `7.5k µm²` `u_pf`）；② **`core_tile` 合体首次暴露 4 条真硬底（`1.44–1.45 ns` / `WNS −0.84 ns`，并将全片其余模块在单一 `clk` 组下拖平）**：**#1（53/100, 100% LVT）`u_dcache Tag SRAM → st_resp_replay → u_route → u_lsu/u_stq[rwait]`**（`0.33 + 0.50 + 0.61 = 1.44 ns`）、#2 `u_iss_rr → u_prf/u_bank_arb → u_isu/wait1_q`（`1.45 ns`）、#3 `u_l2/g_bank → u_bingo/u_agt`（`1.44 ns`）、#4 `u_rob/rd_onehot_q → u_lsu/stq_free_q`（`1.44 ns`）；`LSU→DTLB→VIPT DCache` 前向链 **`0/100`** 彻底解除 | 优先级：① **斩断 `dcache st_resp_replay → lsu stq rwait` 跨界组合链**（`dcache` 回 LSU Store replay 打拍或 `u_stq` `rwait` 拆级），释放整个 `core_tile` `−0.84 ns` 硬天花板；② 顺手切 `l2_bank → u_bingo/u_agt`（`bk_pf_evict_line` 打 1 拍，几乎 0 IPC 影响）与 `u_l3/u_pf`（让 `l3_subsys` SSG 1.0 GHz 0 违例）；③ 切 `rob→lsu/stq_free_q` 与 `prf→isu rf_cancel` 链后进入阶段 1 P&R 摸底 |
+| **Core 真实 SMIC 12nm DC 提频攻坚（1.3–1.5+ GHz）** | **首批 3 路整改已全部合入本地 `main`（2026-12-16，`trace-model @ a7ee730`、`rtl @ 19498a2`）**：① **`RTM-006 / EXP-095`（Wave 1A 0-cycle）**修复 `TEST1=0` SDC 假半拍 bug（实测 `core_tile.ddc` `+180 ps`）+ `lp_ptr`（`+220 ps`）+ `fp_div_core`（退出 `exu` Top-100）；② **`RTM-005 / EXP-096`（Wave 1B）**切 `l2_bingo_agt`（`+270 ps`）与 `l3_stream_pf`（CPL `1.10→0.05 ns`）；③ **`RTM-004 / EXP-097`（ISU 并行选择）**拆 `IQ_MEM(64)` 为 `2×20 LD + 1×24 STA`（`isu reg2reg +40 ps`、净省 `−8.7k µm²`） | ① 以修复后的 `TEST1=0` SDC 重跑干净 `core_tile` + `l3_subsys` 权威 16C DC 基线并抽取新 `*_char.tcl`；② 攻剩余真硬底：**Wall B `iss_rr → prf_bank_arb(rf_cancel) → isu_wb_gate`（P0-3，~1.45 ns）**、`TEST1=0` 后 `dcache_s2 → lsu/u_stq[rwait]` 剩余链（P1-1）、`ftq_ibuf` 空旁路（P1-2）与 `lp_rawq`/`exu↔prf`（P2-1）；③ 评估 `SMIC12_ULVT=1`（~29% 逻辑提速、无需重编 SRAM）及进入阶段 1 P&R 摸底 |
 
 ## 待做：验证与对齐
 
@@ -24,15 +24,15 @@
 | 检查点窗口比 PMU 区间（`PMU_CMP=1`） | 检查点恢复程序在 RTL 与模型上耗时不同，按绝对周期切 PMU 区间会错位（从复位 140M 周期 Linux 完整启动已于 2026-12-01 EXP-075 实测全绿：1.257 亿指令 0 FM 差、279/279 PMU 区间一级事件全等） | 两边在恢复结束处对齐计数，`PMU_CMP=1` 通过 |
 | 补齐剩余覆盖缺口、形式等价（CEC）与 toggle 覆盖率 | 已补 `rtl/sva/` 20 个功能覆盖点（100% 命中）、152 官方 `riscv-tests`、定向短测试（行覆盖 `96.44%` 时为 8 个，`programs/directed/` 现有 15 个）及 RV64GC Fuzzer；`ifdef SYNTHESIS` 两套写法已做形式等价（`rtl/docs/06-equivalence-policy.md` 第 4 节）；尚缺：① `lp_ovl`/`front_fetch_buf` 等降深度模块的 Yosys CEC / 等价测试；② 集群全量 `--coverage-toggle`（`SOC_COV=all`）与 26 窗 Linux 下的 `SOC_SVA=1` 回归；③ `dcache_resp` `fwd_st`/`fwd_st_full` 与 `lp_ldq_ent` `L2_WBP` 覆盖 | 接入 Yosys CEC 形式等价并上 `eda` 集群跑 `SOC_COV=all` + 夜间万级 seed Fuzzer 扫雷 |
 | 扩大 gate（加入 `float_test` / `memory-stress` 等长程序） | 现有 78 个 gate 程序最长仅 ~41 万周期 | `float_test` 及更长定向程序进入常规门禁 |
-| F/D 性能标定（SPECfp / PolyBench） | 当前 386 点均为 SPEC06 INT，FP 队列大小/延迟/STD FP 数据口尚未在浮点大负载上标定 | 建 rv64gc SPECfp 或 PolyBench 评测并标定 FP 后端参数 |
+| **扩展评测集与 F/D 性能标定（PolyBench / SPEC06-FP / SPEC17-Rate）** | 原有 386 点仅为 SPEC06 INT，缺少浮点与现代工作负载标定；**当前在途（2026-12-16）**：静态 RV64GCB + `gfortran 13.3` 工具链与 **PolyBench/C FP64 10/10** 已就绪跑通 `trace-model`；**SPEC06-FP 17/17 + SPEC17-Rate 23/23** 全部静态编过，正在 `eda` 集群并行生成原生 v5 `.gz` 切片（`525.x264_r` 已出首批 18 点） | 收齐 SPEC06-FP 17/17 与 SPEC17-Rate 23/23 的 `jobs95*.txt` 切片与 `trace-model` 基线 IPC，记入基准文档并用于标定 FP 队列/延迟/STD 数据口 |
 
 ## 待做：微架构与 RTL 设计演进
 
 | 事项 | 为什么 | 做完的标准 |
 |---|---|---|
-| **BPU 训练更新路径太长（T1 一拍串了三段）** | 本地 yosys + ASAP7 RVT TT 时序优先映射（SRAM 黑盒、无线负载，2026-11-29）：`bpu` 最差组合路径 2,146 ps / 57 级，起点 `u_ftb1.u_wrb.rd_key`，终点 `u_ah_ex_tage` 的 bank 写数据。EXP-093（3A）已完成①的纯 RTL 0-cycle 修整（`bpu_ftb_tab` 删冗余 tag 比较、`bpu_ftb_ex_tage` 写旁路并行独热 OR-mux + `ttg_pick_k(6,2)` 空表选择），剩余根因是 TAGE 计数器按 FTB 槽位存、必须等 FTB 合并出槽号 | ① 模型里试把训练拆成 T1（FTB 合并）/ T2（TAGE、ITT 更新，背靠背靠写旁路前递），看 SPEC 影响，可接受再改 RTL；② 长期：TAGE 不依赖 FTB 槽位（用预测时元数据里的槽号，或按块内偏移组织） |
+| **BPU 饱和命中免训练（Train-Skip）+ FTQ 8 路 Commit 读口压缩至 1–2 路** | 实测 `core_tile` 中 `ftq_pc` 面积 `26.6k µm²`（组合逻辑 `17.5k µm²` 含 8 路 commit 窗口与 64b 加法）且 `back_top → front_top` 拖出 `>1,100` 根 commit PC/target/meta 跨界宽总线，真实硬件唯一消费者仅是 BPU 训练；但每拍 8 条提交指令平均仅 ~1 条分支，且其中 ~70%–85% 在预测时已处于高置信度饱和态，FTB1/ExTAGE/BackTAGE 仍无条件拉写口抢 1RW 带宽与耗电（目前仅 SC 做了 `sc_need_upd` 过滤） | ① 在 `trace-model` SPEC06 386 上实测两条方案：A（零污染）：预测 S2/S3 预标 `1-bit can_skip_if_correct` 存 FTQ，BRU 仅在 `mispred \|\| !can_skip` 时置 `need_train`，在 FTQ 退休 / ROB 出口压缩至 **1–2 路**读 `ftq_pc`/`ftq_meta` 送 `u_brq`；B（激进）：BRU 2 路执行完直接过滤入队（对比直接写回污染 vs 小型 `rob_idx` BOB）；② 量化 IPC、BPU 1RW 写次数降幅（为缩 FTB1/TAGE bank 数铺路）及 `ftq_pc` / 跨界走线面积收益，择优落 RTL（顺带评估长期让 TAGE 训练不依赖 FTB 槽位） |
+| **BPU 统一 S3 多周期预测器收尾（SC 8 宏 + BackTAGE 4t + 直址 LoopPredHw + Skew-TAGE）** | **在途（2026-12-16）**：已通过全量 386 点实测否决 S4-hold（`−1.04%`）/S4-sel-hold（`+0.01%`）及旧 `rtl/bpu-sc-slim`（`+54` 碎宏）；采用 **S0-rd → S1-latch → S2-pureFF → S3-patch** 统一方案（`exp/bpu-s3-g2 @ 1266aaa`，SPEC06 386 **`+2.44%+`**、12/12 全正、仅 `+19` 宽 1RW 宏 `95→114`，`LoopPredHw` 直址 64 项 0 CAM、`SC` 3 级 RMW 0 WRBypass CAM），RTL 分支 `rtl/bpu-late-s3 @ 3445d1b` 正在跑最终 12nm DC 与全量 G3 门禁 | 完成 `3445d1b` 全量门禁与 12nm DC（WNS 追平/优于基线），通过 Codex G3 签核入队 `READY_TO_MERGE.md` 并合入 `main` |
 | **3-block ahead 的覆盖与 uFTB 容量** | 模型临时计数（2026-11-29，Linux 冷启动窗口）：17–35% 的块在 S0 拿不到 3-block ahead 读数（重定向后两块），每块 S2 覆盖率最高 14%，其中 82–96% 发生在 S0 uFTB 未命中时；uFTB 256 → 1024 / 4096 项，s04 周期 −2.4% / −3.8%，其他窗口约 0，dhrystone 反而 +0.85%（原因未查）。现有 PMU 的 `FEO_LOSS_OVR_*` 恒为 0，看不到这部分代价 | 把"S0 是否有 3-block ahead 读数、按原因分类的覆盖、`self0` 使用"做成 PMU 事件；在 SPEC 386 点（带预热）上量 uFTB 容量和"重定向后也有读数"的理想情况；收益够再在 2-block ahead SRAM 快表和 S1 级中等表（覆盖只付 1 拍）之间选；顺带量 `self0` 与 3-block ahead 表项同组争 2 路的冲突 |
-| **BPU 统计校正器（未来重做 S4 并行版）** | ① **独立 `BTB-X`（`btbx_8k_u256_opt`）已于 2026-12-14 合入本地 `main`**（`475b1e0`/`86d5298`，SPEC06 `+0.41%`、面积 `−27.7k µm²`、TNS `−50.9%`、95 宏 `+0`）；② **S3-SC（`slim13_ff32`）已冻结在支线**（`exp/bpu-sc-slim-rtl` `14edbc7` / `rtl/bpu-sc-slim` `cf9733e`）：因强行在 S2 内完成 SRAM 读+13 项加法+比较以 S3 冲刷，导致 `front_top` 时序退化 `−0.30→−0.40 ns`、`+124.5k µm²`、`+54` 颗小宏恶化 P&R；③ **两级 BPU（`M1`/`M4`）已由 12nm 真 DC 否决**（`−19%~−23% Fmax`），保持 3 级流水 | 若后续重做 SC，改为 **S4 独立并行覆盖（纯 FF 比较，彻底移出 S2/S3 关键路径）** + 合并精简少量宽 SRAM 宏，避免碎片化小宏炸穿 `front_top` P&R |
 | **主 FTB 改成提前索引（Seznec two-block ahead BTB）** | Seznec 等 ASPLOS 1996 / INRIA RR-2825 第 5.2、6 节：BTB 和方向表都用两块之前的信息索引，地址生成拆成 IAG1（读表）/ IAG2（选择）两级，A→C、B→D 两条链交替，大表可以放进地址生成流水而不靠小快表。现行设计只有 TAGE / ITT 提前读，块里有哪些分支仍靠 S0 的 256 项 uFTB，大部分覆盖由此而来 | 模型里试：表项索引键 = 前一块地址 + 末尾分支位置 + 转移类型（T 跳转 / N 不跳或无分支 / R 返回），同一前驱最多两项（AaT、AaN），4 路组相联；返回用 Second Address Stack 记"返回后那一块"的分支；与"加大 uFTB""两级流水"比 SPEC 收益和面积 |
 | **重定向后的提前读数断档：把重启所需信息存进检查点** | 现行重定向后头两块拿不到 3-block ahead 读数，只能靠 uFTB 猜、S2 用 `self0` 补救（Linux 窗口 17–35% 的块）。Seznec RR-2825 第 6 节：乱序单取指下把"没走的那条路"（AaT / AaN）和当时的方向预测存进分支检查点，误预测后不增加代价 | 评估在 `rf_rec` 检查点里加存重启后头两块需要的提前信息（TAGE / ITT 行，或能直接算出这两块的信息）的收益与检查点宽度代价；先量 "重定向后也有读数" 的理想情况 |
 | **每拍两块（Zen 5 式）的前提** | 同一套"提前几块"要么换带宽，要么换时序：Seznec 第 5 节的双取指用法（brainiac）是 A 预测 C、B 预测 D、一拍出两个地址，图 4 里读表加选择在一拍内完成，不掩盖 SRAM 延迟；第 6 节的单取指用法（speed demon）才是用提前来掩盖读表延迟，即现行设计的目的。Zen 5 的 "2-ahead" 是前一种：两条每拍 32 B 的取指管线各喂一个 4 宽译码簇、op cache 双口、L1 BTB 16K 项、每拍两个跳转（AMD 未公开内部流水级数）。两者都要就是"每拍两块 + 4-block ahead"，索引更旧、重定向后断档 4 块。论文实验（SPEC92、理想 I-cache）：8 宽下每拍两块比一块快 20–40%，三块以上无收益；EXP-049 实测 `FE_PAIR` 只有 +0.9% | 顺序：先把快速闭环里的表做大（上两行），再加宽取指与译码（两个独立取指口、两个 4 宽译码簇），最后才是 BPU 每拍两块；动手前先在模型里量"每拍两块、预测全对"的上限。EXP-051 的 2-taken 旧实现（同页、B 口读第二块）已在清理 C 删除，按新结构重做 |
@@ -54,18 +54,18 @@
   - 分基准精确 0-cycle 统计：`456.hmmer` **23/23 (100%)**、`462.libquantum` **36/36 (100%)**、`464.h264ref` **35/35 (100%)**、`473.astar` **26/26 (100%)**、`429.mcf` 37/45（`−0.04%`，最大单点 `0.41%`）、`400.perlbench` 20/24（`−0.00%`，`0.26%`）、`445.gobmk` 23/29（`−0.03%`，`0.19%`）、`401.bzip2` 26/48（`−0.05%`，`0.71%`）、`403.gcc` 14/34（`+0.00%`，`0.34%`）、`483.xalancbmk` 25/34（`+0.36%`，`1.89%`）、`471.omnetpp` 1/25（`−0.14%`，`2.65%`）、`458.sjeng` 0/27（`−0.05%`，`1.09%`）。
   - 访存/计算密集基准均 100% 0-cycle 对齐；剩余 120 点集中于高分支误预测/间接跳转负载（`sjeng`/`omnetpp`/`xalancbmk`），呈对称 `±` 波动（geomean 抵消为 `+0.00%`）。
   - 同期修复 `trace-model` `PerfCount::perf_reset()` 漏清 `cycle_base`（`--restore-stub` 重复扣减 ~25k 周期），修复后 12 项基准真实 2 GHz 分数回调 `−0.78%`，消除原先 RTL 相对 TM 稳定偏慢 ~1%~2% 的假象。
-- **变延迟 Early-out DIV 错路操作数差 & Linux `s19` 既有微差（2026-11-23 EXP-061）**：① wrong-path 上 `trace-model` 无操作数事实（固定 2 拍），RTL 用寄存器堆脏值算 `clz`（2..17 拍），极少数误预测解析前完成的错路 DIV 可能在 Port 1 `wb_next` 阻塞差 1 拍；② 26 窗 Linux 检查点 26/26 0 FM 不一致、25/26 PT/UP 全等，仅 `s19` 在 `cyc=2372697`（距最近 DIV 17,548 拍）存在 1 处与 EXP-052 `s17` / EXP-056 `s02` 同类的既有错路陷入边界微差。
+- **变延迟 Early-out DIV 错路操作数差（2026-11-23 EXP-061）**：wrong-path 上 `trace-model` 无操作数事实（固定 2 拍），RTL 用寄存器堆脏值算 `clz`（2..17 拍），极少数误预测解析前完成的错路 DIV 可能在 Port 1 `wb_next` 阻塞差 1 拍。（注：原 Linux `s19` 25/26 既有微差已消除，当前 `main` 及所有在途分支 26/26 窗 PT/UP 100% 逐拍全等。）
 - **其余静态小差异（EXP-044 盘点）**：
   - `prf_awake` 在写回级唤醒所有 load；模型跳过 `early_woken`。
-  - CSR 异常优先级：RTL 非法指令先于断点，模型相反；`mstatus` 输出无 SD 位（19 vs 22 个 CSR）。
+  - CSR 异常优先级：RTL 非法指令先于断点，模型相反（`mstatus.SD` 已于 `D13` / `PRIV_SPEC_HARDENING` 修复）。
   - `peripheral_axi_fmt` 对 lb/lh/lw 做 64 位符号扩展，模型 `extract_read_data` 对高 32 位零扩展。
   - `ptw_walk` 静默截断 >32 位 PPN，模型 `exit(2)`；路由号 RTL 4 位、模型 32 位。
   - ROB 独立算 F/D `fs_*`/`fflags`（模型从 bridge 取）。
 
 ## 待做：代码卫生、生成器与文档债
 
-- **清理过期平台头文件副本**：`ttg_cfg_pkg.sv` 已于 EXP-093 收敛为仅导出 134 个 RTL 活跃常量并去掉 `lint_off UNUSEDPARAM`；尚余 `rtl/tb/core/platform/include/config.h` 旧副本待核对清理。
+- **清理过期平台头文件副本**：`ttg_cfg_pkg.sv` 已收敛为仅导出 148 个 RTL 活跃常量并去掉 `lint_off UNUSEDPARAM`；尚余 `rtl/tb/core/platform/include/config.h` 旧副本待核对清理。
 - **死代码与过期注释清理**：`rob.sv` `pf_inst` 有一路恒 0；LLC `hz_wctx`/`hz_wresp`；`mem_axi` 读主口 2（`UNCORE_LSU_R`，接死但仍计入 `NR = 4`，删掉会改轮询顺序，留到改互连时做）；`fp_pkg` 的 rv32 注释；`core_top.sv` 头注释还写"8->16 lane widening"、`core_front2back` 做 no-taken cut（都已不成立）；`axi_cpu_port_chan` / `mem_top` 的"16 tick"注释要按现行分频核对。（`lsu_pipe.sv`、`tests/tlb_par`、`tlb_mmu_pkg` rv32 残留、`ptw_walk` L1/L2 命名、"14 wake channels" 已在 2026-11-28/29 清理中处理；`exu.sv` 的"27 FUs"核对后是对的。）
 - **可选架构清理**：`RealLsu` 3 个 SSA 展开文件手写化。
 - **RTL 文档补全**：全模块压到 ≤100 层后补齐 `rtl/docs/DEPTH_OPT.md`，清理各 `rtl/docs/modules/*.md` 末尾的“未核对”项，核对 `pmu`/`common` 的 `area` 字段。
-- **未决定是否合入的历史探索**：循环预测器（EXP-025，`BPO_LOOP` 及其代码已于 2026-11-16 删除，重启要重新实现）、`exp/sdip`（EXP-026），如需重启须在当前 `main`（2 GHz 口径）上重测。
+- **未决定是否合入的历史探索**：`exp/sdip`（EXP-026），如需重启须在当前 `main`（2 GHz 口径）上重测。（原 EXP-025 循环预测器已以直址 64 项 `LoopPredHw` 重构进当前 `rtl/bpu-late-s3`。）
