@@ -10,7 +10,7 @@
 
 | 方向 / 模块 | 当前状态与关键路径线索 | 优化方向 / 做完标准 |
 |---|---|---|
-| **Core 真实 SMIC 12nm DC 提频攻坚（1.3–1.5+ GHz）** | **首批 3 路整改已全部合入本地 `main`（2026-12-16，`trace-model @ a7ee730`、`rtl @ 19498a2`）**：① **`RTM-006 / EXP-095`（Wave 1A 0-cycle）**修复 `TEST1=0` SDC 假半拍 bug（实测 `core_tile.ddc` `+180 ps`）+ `lp_ptr`（`+220 ps`）+ `fp_div_core`（退出 `exu` Top-100）；② **`RTM-005 / EXP-096`（Wave 1B）**切 `l2_bingo_agt`（`+270 ps`）与 `l3_stream_pf`（CPL `1.10→0.05 ns`）；③ **`RTM-004 / EXP-097`（ISU 并行选择）**拆 `IQ_MEM(64)` 为 `2×20 LD + 1×24 STA`（`isu reg2reg +40 ps`、净省 `−8.7k µm²`） | ① 以修复后的 `TEST1=0` SDC 重跑干净 `core_tile` + `l3_subsys` 权威 16C DC 基线并抽取新 `*_char.tcl`；② 攻剩余真硬底：**Wall B `iss_rr → prf_bank_arb(rf_cancel) → isu_wb_gate`（P0-3，~1.45 ns）**、`TEST1=0` 后 `dcache_s2 → lsu/u_stq[rwait]` 剩余链（P1-1）、`ftq_ibuf` 空旁路（P1-2）与 `lp_rawq`/`exu↔prf`（P2-1）；③ 评估 `SMIC12_ULVT=1`（~29% 逻辑提速、无需重编 SRAM）及进入阶段 1 P&R 摸底 |
+| **Core 真实 SMIC 12nm DC 提频攻坚（1.3–1.5+ GHz）** | **Wave 1（`EXP-095..097`）+ Wave 2（`EXP-098..100`）全部 6 路整改已合入本地 `main`（2026-12-17，`trace-model @ 5ee8e17`、`rtl @ a58b801`，SPEC06 386/386 `2.3405`, `−0.02%`）**：已落地 `P0-0` `TEST1=0/RME=0` SDC 修复、`P0-1` `lp_ptr`、`P0-2` `l2_bingo_agt`、`P0-3` Wall B `prf→isu` 100% 消除、`P0-4` `l3_stream_pf` 两级 Step B、`P1-1` Wall A `lp_stq` `rwait` (`−325 ps`)、`P1-2` Wall F 0-cycle `ftq_ibuf` (`+150 ps`)、`P1-3` `fp_div_core`、`P2-1` Wall G `lp_cam`/`lp_rawq` 断链与 `IQ_MEM(64)` 拆 `2×20 LD + 24 STA` | ① 收尾当前在途 `TEST1=0/RME=0` 16C `core_tile` + `l3_subsys` 权威顶层 DC 并抽取全套新 `*_char.tcl`；② 基于新顶层 `paths_top.json` 定位 Wave 3 新硬底（含 `exu↔prf` / 剩余边界）；③ 评估 `SMIC12_ULVT=1`（~29% 逻辑提速、无需重编 SRAM）及进入阶段 1 P&R 摸底 |
 
 ## 待做：验证与对齐
 
