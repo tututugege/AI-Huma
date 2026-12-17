@@ -8,10 +8,10 @@ AI-Huma 是一个开源的 `rv64gc` + `Sv39` 乱序 RISC-V CPU 设计项目，�
 
 ![AI-Huma RV64GC + Sv39 Out-of-Order Microarchitecture](docs/assets/ai-huma-uarch.svg)
 
-AI-Huma 核心为 **8 宽超标量乱序处理器**，支持 `RV64GC`（含 `Zba/Zbb/Zbc/Zbs`）与 `Sv39` 虚拟内存；全片 371 颗存储宏均采用严格同步 1RW 12nm PDK SRAM（`core_tile` 231 宏 + `l3_subsys` 132 宏 + `soc_sram` 8 宏），顶层划分为 `clk_core` 域的 **`core_tile`** 与独立 `clk_uncore` 域的 **`l3_subsys`**：
+AI-Huma 核心为 **8 宽超标量乱序处理器**，支持 `RV64GC`（含 `Zba/Zbb/Zbc/Zbs`）与 `Sv39` 虚拟内存；全片 390 颗存储宏均采用严格同步 1RW 12nm PDK SRAM（`core_tile` 250 宏 + `l3_subsys` 132 宏 + `soc_sram` 8 宏），顶层划分为 `clk_core` 域的 **`core_tile`** 与独立 `clk_uncore` 域的 **`l3_subsys`**：
 
 - **前端（FDIP，3-Block Ahead）**：
-  - 3 级块级分支预测器（`S0→S1→S2`，95 颗 1RW 宏）：**BTB-X**（S0 256 项 uFTB + 12-bit 压缩偏移 + `FarHi-16` + 8K 主 FTB + `carried` slot-3 抢救）+ Block-TAGE + Block-ITT + RAS，配合 **64 项 Unified FTQ** 解耦取指。
+  - 均衡 4 级块级分支预测器（`S0→S1→S2→S3`，114 颗纯 1RW 宏）：**BTB-X**（S0 256 项 W0 预折叠 uFTB + 12-bit 压缩偏移 + `FarHi-16` + 8K 主 FTB + `carried` slot-3 抢救）+ **Skew-TAGE** + Block-ITT + RAS + **Compact SC**（8 颗宽 1RW 宏、3 级 0-CAM RMW）+ **BackTAGE 4t**（8 颗宽 1RW 宏、`L={80,180,360,700}`）+ **直址 64 项 `LoopPredHw`**（0 CAM/LRU）+ S3 原地 `sc_patch` 回填 **64 项 Unified FTQ**（含 `pd_head` 单项寄存缓存与 8+8 空旁路加速）。
   - **64 KiB 4 路 VIPT 1RW I-Cache**（16 颗 `256×140` 宏）+ 8 项 PLRU L0 ITLB / 64 项 L1 ITLB + 4 项 `inst_fifo` + 8 宽 RVC 预译码 + 64 项 `IDU IBuf`。
 - **后端（8 宽乱序，256 项 ROB，16 发射口）**：
   - `8 宽 IDU → 2 级 Rename → 16 项环形 DisBuf → 8 宽 Dispatch`：稀疏 `K=4` 检查点 + 8 宽前向 `ren_log` 恢复 + `c.mv` 1-hop 移动消除 + **`Zero-Idiom`**（`addi/c.li rd, x0, 0 → p0`）；16 项 8-bank×2 环形 `DisBuf` 切断跨模块组合反压链。
