@@ -62,7 +62,7 @@
 
 ## EXP-080 后端 Wave 1a + 存储子系统 Wave 1c 时序收敛与 12nm PDK 真实 SRAM 宏库
 
-全项目默认工艺为 **12nm PDK 9T（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，`RVT + LVT`，`0.50 ns / unc 0.03 ns / io 0.05 ns`）**，本轮首次接入 Synopsys VMC 生成的 **17 颗 12nm PDK SFe LVT 真实 SRAM/RF 宏**（`$CLUSTER_DATA_DIR/smic12_sram_db/`，全部 `PT_LINK_STATUS=1`，详见 [EXP-080](exp/EXP-080-be-mem-timing-w1-12nm-PDK-sram.md)）。
+全项目默认工艺为 **12nm PDK 9T（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，`RVT + LVT`，`0.50 ns / unc 0.03 ns / io 0.05 ns`）**，本轮首次接入 Synopsys VMC 生成的 **17 颗 12nm PDK SFe LVT 真实 SRAM/RF 宏**（`$SMIC12_SRAM_DB_DIR/`，全部 `PT_LINK_STATUS=1`，详见 [EXP-080](exp/EXP-080-be-mem-timing-w1-12nm-PDK-sram.md)）。
 
 ### 12nm PDK Tier 1 / Tier 2a 同工艺新旧对照
 
@@ -86,7 +86,7 @@
 
 ### 12nm PDK Tier 1（Yosys 12nm-PDK LVT + PrimeTime CCS STA）同工艺新旧对照
 
-报告目录：`$CLUSTER_DATA_DIR/fast_ppa_eval/{smic12_base_3b54312,smic12_prf_p1}/t1_<模块>/`（`compute-node` / `compute-node`）。
+报告目录：`$CLUSTER_DATA_DIR/fast_ppa_eval/{smic12_base_3b54312,smic12_prf_p1}/t1_<模块>/`（计算集群）。
 
 | 模块 (`mode`) | 版本 | 逻辑级数 | Critical Path (`ns`) | WNS (`ns`) | TNS (`ns`) | Leaf Cells | FFs | 总面积 (`µm²`) | 关键变化说明 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |

@@ -32,4 +32,4 @@
 ## 3. 验证清单
 
 - `trace-model`（`d726097`，零实验开关）：`comb_graph.py --check` 0 违例（22 模块 43 相位）；`run_gate` **62/62**、`PF_ENABLE=0` **62/62**、`run_gate_c` **68/68**；大程序 `dhrystone 83,927 (−0.22%)` / `coremark 250,290 (+0.35%)` / `memory-stress-small 221,890 (+0.74%)`；SPEC06 INT **386/386**（`PMU=1`, `--strict` 0 违例）`2.3417 → 2.3388 (−0.12%)`。
-- `rtl`（`c126972`）：`make cfg` 172 常量 0 差；`scripts/lint.sh`（41 目录 + `lint_chip` + `lint_soc`）0 告警；`SOC_FM=1 SOC_SVA=1` `fm_gate.sh` **78/78 PASS（0 SVA、0 周期差）**；`soc_gate.sh --skip-lint --skip-w128` **8/8 PASS**；`compute-node/08/09` 8 线程静态 `core_tb` **Linux 26/26 窗（132.60M 条 Sv39 指令）PASS、0 SVA、100% PT/UP 指纹全等**。
+- `rtl`（`c126972`）：`make cfg` 172 常量 0 差；`scripts/lint.sh`（41 目录 + `lint_chip` + `lint_soc`）0 告警；`SOC_FM=1 SOC_SVA=1` `fm_gate.sh` **78/78 PASS（0 SVA、0 周期差）**；`soc_gate.sh --skip-lint --skip-w128` **8/8 PASS**；`compute-node` 8 线程静态 `core_tb` **Linux 26/26 窗（132.60M 条 Sv39 指令）PASS、0 SVA、100% PT/UP 指纹全等**。

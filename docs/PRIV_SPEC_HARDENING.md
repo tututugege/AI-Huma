@@ -96,9 +96,9 @@
      - `D06`：`mret_act && (MPP != PRV_M)` 或 `sret_act` 后下一拍 `mstatus[17] == 1'b0`（`MPRV` 必清零）；
      - `D19`：`(privilege == PRV_M) && (ecall || illegal_inst || pf_*) && !m_irq_any && !s_irq_any |-> !s_trap_only`（M 态同步异常永不委托给 S 态）；
      - 精确异常：任何 trap / interrupt 提交拍（`rob_bcast_exception || rob2csr_interrupt_resp`），`rob2csr_commit == 0` 且不产生非异常指令的架构写回。
-  5. **全量门禁与真 DC 验证（全部上 `eda` 集群，通过 `eda_lock.sh` 加锁）**：
+  5. **全量门禁与真 DC 验证（全部上计算集群，通过本地节点锁脚本加锁）**：
      - `fm_spike64 --diff`：D01～D19 定向测试 + 既有 `tests/rv64/run.sh` + Linux 启动全程零 diff；
-     - `scripts/agent_flow/eda_run_gate.sh`：`doc_lint` + `lint`（含 `-DSYNTHESIS`）+ 8 线程 `fm_gate` + 3 机分片 `linux26`（确认 `ref_cycles` 与 `trace-model` 逐程序完全相等）；
+     - 集群一键门禁脚本：`doc_lint` + `lint`（含 `-DSYNTHESIS`）+ 8 线程 `fm_gate` + 3 机分片 `linux26`（确认 `ref_cycles` 与 `trace-model` 逐程序完全相等）；
      - Tier 2c DC（脏模块 `csr`、`rob`、`tlb_mmu`）+ Tier 2b `--pt-only` 全局 STA，确认关键路径 WNS / CPL **零退化**。
 - **交付与审批**：
   - Worker 本地 commit 绑定候选 SHA，交 5 行结单给 Coordinator；
@@ -146,7 +146,7 @@
 任务：执行 docs/PRIV_SPEC_HARDENING.md 中的 Wave 1（规范基线确认 & D01~D19 复现测试）。
 要求：
 1. 新建独立 worktree/分支 exp/priv-spec-tests，严禁改动 main。
-2. 用原生 Spike（$CLUSTER_DATA_DIR/tools/spike/bin/fm_spike64 或本地构建）实测 §二 要求的 5 项 WARL 行为，记录精确读回值。
+2. 用原生 Spike（`$CLUSTER_DATA_DIR/tools/spike/bin/fm_spike64` 或本地构建）实测 §二 要求的 5 项 WARL 行为，记录精确读回值。
 3. 检查现有 baremetal 测试（尤其 software-interrupt-vectored、timer-interrupt-mask）是否违规直接写 mip 只读位。
 4. 编写覆盖 D01~D19（含 D09 精确中断窗口用例）的定向测试套件，验证在原生 Spike 全 PASS，并在当前 main 的 RTL/FM 上稳定复现 17 项遗留缺陷。
 5. 本地 commit 后返回 5 行结单（分支/worktree、WARL 实测结论、新增测试路径、复现结果摘要、风险点）。
@@ -159,7 +159,7 @@
 1. 基于 Wave 1 分支在独立 worktree（exp/priv-spec-fix / rtl/priv-spec-fix）作业，严禁动 main 或 git push。
 2. 严格遵守 RTL 文档先行（先改 rtl/docs/modules/csr.md、rob.md、tlb_mmu.md）与 §2.1 约束（权限检查放 ROB head 预译码窄位，严禁拉特权信号进 IDU 伤关键路径）。
 3. 以 Wave 1 实测的原生 Spike WARL 结论为唯一基准，三仓同步修齐 D01~D19，收紧 fm_spike64 --diff 的 force_sync，并新增 rtl/sva/sva_csr.sv 锁死 D09/D06/D14/D19 与精确异常不变量。
-4. 重任务全部通过 scripts/agent_flow/eda_lock.sh 上 eda 集群跑完：fm_spike64 --diff（D01~D19 + rv64 + Linux）、eda_run_gate.sh（doc_lint/lint/fm_gate/linux26）、Tier 2c DC + Tier 2b --pt-only（确认 WNS/CPL 零退化）。
+4. 重任务全部通过本地节点锁脚本上计算集群跑完：fm_spike64 --diff（D01~D19 + rv64 + Linux）、集群门禁（doc_lint/lint/fm_gate/linux26）、Tier 2c DC + Tier 2b --pt-only（确认 WNS/CPL 零退化）。
 5. 本地 commit 绑定候选 SHA，返回 5 行结单，不要自己调 Reviewer。
 ```
 
@@ -167,7 +167,7 @@
 ```text
 任务：执行 docs/PRIV_SPEC_HARDENING.md 中的 Wave 3（接入官方 riscv-arch-test/riscv-tests + 扩展特权/中断对抗 Fuzzer）。
 要求：
-1. 基于 Wave 2 分支在独立 worktree（exp/priv-act-fuzz）作业，重仿真全部上 eda 集群并走 eda_lock.sh。
+1. 基于 Wave 2 分支在独立 worktree（exp/priv-act-fuzz）作业，重仿真全部上计算集群并走节点锁。
 2. 接通官方 riscv-arch-test (ACT) 及完整 rv64mi/si/ui/um/ua/uf/ud/uc 测试集，提供一键回归脚本覆盖 function-model ↔ 原生 Spike ↔ rtl/core_tb，明确列出合法的平台排除项（如 PMP）。
 3. 在 rtl/tools/fuzz/ 新增 priv_adversarial Profile（覆盖越权 CSR/指令、WARL 保留编码、随机 deleg + 逐拍扫偏移异步中断注入），开启 sva_csr 跑完 500/500 seed PASS。
 4. 本地 commit 后返回 5 行结单（分支、脚本路径、ACT/Fuzzer 实测通过率、已知排除清单、风险点）。
@@ -180,5 +180,5 @@
 1. 在独立 worktree（rtl/rvfi-and-csr-ssot）作业，默认关闭 RVFI 宏，确保对常规综合面积/时序严格 0 影响。
 2. 在 core_top 上实现标准 RVFI 退休观测口（NRET=COMMIT_WIDTH=8），补 Verilator RVFI=1 编译与退休流校验 smoke test。
 3. 新增 scripts/check_csr_consistency.py 校验三仓 CSR 表/掩码/权限一致性并接入 doc_lint；在 REVIEW_POLICY.md 补充暂存/投机模块 flush SVA 审查条目。
-4. 在 eda 集群跑通 RVFI=0 与 RVFI=1 双态 lint + eda_run_gate.sh，本地 commit 后交 5 行结单。
+4. 在计算集群跑通 RVFI=0 与 RVFI=1 双态 lint + 集群全量门禁，本地 commit 后交 5 行结单。
 ```

@@ -40,4 +40,4 @@ Wave 7（`EXP-086`）将 `dcache` 压平至 `−0.41 ns / 1.03 ns` 后，`bpu`�
 - **`trace-model`**：`comb_graph.py --check` 0 违例、`run_gate.sh` **62/62**、`PF_ENABLE=0` **62/62**、`run_gate_c.sh` **68/68**；大程序 `dhrystone 84,064 (0.00%)`、`coremark 253,888 (+0.03%)`、`memory-stress-small 229,594 (0.00%)`。
 - **SPEC06 INT 386/386**（2 GHz, `PMU=1`, `--strict` 0 违例，`$CLUSTER_DATA_DIR/spec06_rv64gc/tm/res_w8a_bpu`）：`geomean_ipc` **`2.3274 → 2.3263 (−0.05%)`**（`Ret -0.0pp`, `BadSp +0.0pp`, `FE -0.2pp`, `BE +0.2pp`）。
 - **`rtl`**：`make cfg` 0 差、全仓 `lint.sh`（41 dirs + `lint_chip` + `lint_soc`）0 告警、`SOC_FM=1 SOC_SVA=1` `fm_gate.sh` **78/78 PASS（0 SVA，0 周期差）**、`soc_gate.sh`（w64, `--assert`）**8/8 PASS**。
-- **Linux 26 窗**（`compute-node/09/10`，8 线程静态 `core_tb`，`$CLUSTER_DATA_DIR/linux_ckpt_rv64gc/out_w8c_26w`）：**26/26 PASS（0 失败，132.60M Sv39 指令，0 FM 差，PT/UP 100% 逐拍全等）**。
+- **Linux 26 窗**（`compute-node`，8 线程静态 `core_tb`，`$CLUSTER_DATA_DIR/linux_ckpt_rv64gc/out_w8c_26w`）：**26/26 PASS（0 失败，132.60M Sv39 指令，0 FM 差，PT/UP 100% 逐拍全等）**。

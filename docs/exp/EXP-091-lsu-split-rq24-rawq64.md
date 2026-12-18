@@ -100,4 +100,4 @@
 
 - **`trace-model`**（零环境变量）：`comb_graph.py --check` 0 违例（22 模块 43 相位、0 隐患）、`run_gate.sh` **62/62**、关预取 `PF_ENABLE=0` **62/62**、`run_gate_c.sh` **68/68**、`linux_j.bin` 完整启动至 `rv64 login:`（0 oops/panic）。
 - **`rtl`**：`make cfg` 176 常量 0 差、全仓 `lint.sh`（41 目录 + `lint_chip` + `lint_soc`）0 告警、`tests/isu_iq_select` **200,000 × 6 队列 PASS**、`SOC_FM=1 SOC_SVA=1` `fm_gate.sh` **78/78 PASS**（0 FM 差、0 SVA、0 周期差）。
-- **集群长测**：`compute-node/09/10` 8 线程静态 `core_tb` **Linux 26/26 窗（132.60M Sv39 指令）PT/UP 100% 逐拍全等、0 FAIL**；`compute-node/09/10` **SPEC06 INT 386/386** 全通且 TMA `--strict` 0 违例。
+- **集群长测**：`compute-node` 8 线程静态 `core_tb` **Linux 26/26 窗（132.60M Sv39 指令）PT/UP 100% 逐拍全等、0 FAIL**；`compute-node` **SPEC06 INT 386/386** 全通且 TMA `--strict` 0 违例。

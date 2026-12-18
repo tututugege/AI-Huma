@@ -72,7 +72,7 @@
     - `lsu`：**`0.97 → 1.12 GHz` (+15.5%，较 R1 0.83 GHz +34.9%)**（WNS `−0.53 → −0.39 ns`，纯组合 `0.85 ns / 1.18 GHz`，56→49 级 −12.5%，TNS `−10,579 → −8,988` −15.2%，`873,552 → 840,182 um²` −3.8% / 较 R1 −9.4%）；
     - 全核 23/23 模块现已全部 `≥ 1.12 GHz`（22/23 `≥ 1.20 GHz`，15/23 `≥ 1.54 GHz`）。
   - **全量 SPEC06 INT 386/386 点（`sim64_r4_l2b` vs `res_r3_386`，0 失败）**：**Geomean `−0.802%`（`~14.87 /GHz`）**（`471.omnetpp −0.03%`、`462.libquantum −0.15%`、`429.mcf −0.21%`、`403.gcc −0.40%`、`458.sjeng −0.60%`、`456.hmmer −0.66%`、`483.xalancbmk −0.71%`、`473.astar −0.84%`、`445.gobmk −0.95%`、`464.h264ref −1.17%`、`401.bzip2 −1.87%`、`400.perlbench −2.01%`）；结合全核短板频率 `0.97 → 1.12 GHz`，绝对性能（`分/GHz × Fmax`）从 `14.5 → 16.7` 提升 **+14.6%**（较 R1 基线 `12.7` 累计 **+31.5%**）。
-  - **验证与对齐**：`comb_graph.py --check` 0 隐患；`trace-model` `rv64gc` Linux 全启动到 `rv64 login:` PASS（0 oops/panic）；RTL `make cfg` 0 差异、`lint_chip.sh` 0 警告；**`fm_gate.sh` 69/69 PASS、0 FAIL、0 SKIP、0 FM 不一致、69/69 周期 0 差异**；**`compute-node/09` 8 线程静态 `soc_tb` `rv64gc`+`Sv39` Linux 26 窗（`s01..s26`，合计 ~1.326 亿指令）：26/26 PASS、0 FAIL、0 FM 不一致、26/26 PT/UP 指纹 100% 逐拍全等**。
+  - **验证与对齐**：`comb_graph.py --check` 0 隐患；`trace-model` `rv64gc` Linux 全启动到 `rv64 login:` PASS（0 oops/panic）；RTL `make cfg` 0 差异、`lint_chip.sh` 0 警告；**`fm_gate.sh` 69/69 PASS、0 FAIL、0 SKIP、0 FM 不一致、69/69 周期 0 差异**；**`compute-node` 8 线程静态 `soc_tb` `rv64gc`+`Sv39` Linux 26 窗（`s01..s26`，合计 ~1.326 亿指令）：26/26 PASS、0 FAIL、0 FM 不一致、26/26 PT/UP 指纹 100% 逐拍全等**。
 
 ---
 
@@ -116,7 +116,7 @@
     - `bpu_spec`：**`0.86 → 1.20 GHz` (+39.5%)**（WNS `−0.66 → −0.33 ns`，纯组合 `0.70 ns / 1.43 GHz`，`reg2reg −0.32 ns / 1.22 GHz`，`156,084 → 142,200 um²` −8.9%）；
     - `lsu`：**`0.83 → 0.88 GHz` (+6.0%)**（WNS `−0.71 → −0.64 ns`，56 级，`927k → 919k um²`），清晰暴露第三轮流水切分目标（`rp_ldq_q → lp_cam → req_id` 1.06 ns 与 `lp_ldq_ent` P1..P14 状态链 1.10 ns）。
   - **全量 SPEC06 INT 386/386（`res_r2_386` vs EXP-062 `res_pf4_386`，0 失败，全点指令数一致）**：Geomean **`−1.20%`**（`sjeng −3.83%`、`gcc −3.67%`、`perlbench −2.63%`、`gobmk −1.08%`、`bzip2 −0.96%`、`astar −0.79%`、`omnetpp −0.38%`、`xalancbmk −0.31%`、`h264ref −0.28%`、`libquantum −0.12%`、`mcf −0.11%`、`hmmer −0.08%`）。
-  - **正确性与对齐**：`comb_graph` 0 隐患、`linux_check.sh` PASS、`lint_chip.sh` 0 警告/0 错误、**`fm_gate.sh` + `tm_cycles.sh` 69/69 PASS（0 FM 差、0 周期差）**、**`compute-node/05/07` 8 线程静态 `soc_tb` rv64gc Linux 26 窗（`s01..s26` + `s00`，~1.377 亿指令，最长达 1,328.5 万周期/窗）26/26 PASS、0 FM 差、100% PT/UP 逐拍全等**。
+  - **正确性与对齐**：`comb_graph` 0 隐患、`linux_check.sh` PASS、`lint_chip.sh` 0 警告/0 错误、**`fm_gate.sh` + `tm_cycles.sh` 69/69 PASS（0 FM 差、0 周期差）**、**`compute-node` 8 线程静态 `soc_tb` rv64gc Linux 26 窗（`s01..s26` + `s00`，~1.377 亿指令，最长达 1,328.5 万周期/窗）26/26 PASS、0 FM 差、100% PT/UP 逐拍全等**。
 
 ## EXP-062 28nm PDK DC 时序基线与第一轮 5 模块时序优化
 
@@ -160,7 +160,7 @@
     `471.omnetpp +7.01%`、`429.mcf +2.59%`、`483.xalancbmk +1.37%`、`403.gcc +1.11%`、`458.sjeng +0.99%`、`473.astar +0.97%`、`400.perlbench +0.78%`、`401.bzip2 +0.23%`、`464.h264ref +0.12%`、`462.libquantum +0.09%`、`445.gobmk +0.08%`、`456.hmmer −0.02%`。
 - **验证与综合**：
   - `trace-model`：`comb_graph.py --check` 0 隐患；`run_gate.sh` 62/62（默认 / `PF_ENABLE=0` / `LLC_BINGO=0`）；`linux_check.sh` 到 `rv64 login:`（0 oops/panic）。
-  - `rtl`：`lint_chip.sh` 0 警告；`fm_gate.sh` **69/69 PASS（0 FM 差、0 周期差）**；`compute-node` Yosys 综合 `axi_llc_bingo` 经桶形移位优化由 163 层降至 **`41,232` cells / 48 层**；`compute-node` 27 窗 `rv64gc` Linux 全部跑完（`137,700,059` 指令 0 FM 差、**27/27 PT/UP 指纹 100% 逐拍全等**）。
+  - `rtl`：`lint_chip.sh` 0 警告；`fm_gate.sh` **69/69 PASS（0 FM 差、0 周期差）**；`compute-node` Yosys 综合 `axi_llc_bingo` 经桶形移位优化由 163 层降至 **`41,232` cells / 48 层**；`compute-node..09` 27 窗 `rv64gc` Linux 全部跑完（`137,700,059` 指令 0 FM 差、**27/27 PT/UP 指纹 100% 逐拍全等**）。
 
 ---
 
@@ -193,7 +193,7 @@
   2. **Yosys 面积与深度优化**：将二维数组 `stlb_mem_q[4][256]` 拆为 `genvar w` 内 4 个独立 1D `mem_q[256]`（`ptw_walk` 单元从 `84,338` 骤降至 **`5,446` cells / 21 `$mem_v2`**）；将 `PW_L1_REQ`/`PW_L2_REQ` 授权与 PTE 分类从 `select_any → state_b` 解耦至 `state_q`，深度从 `50` 降至 **`44` 层**（低于改前 `47` 层）。
 - **验证**：
   - `trace-model`：`comb_graph.py --check` 0 隐患、`run_gate.sh` 62/62、`PF_ENABLE=0` 62/62、`run_gate_c.sh` 68/68（`rvc-sv39.bin` `3270→3268`）、`linux_check.sh` `rv64 login:`（0 oops/panic）；
-  - `rtl`：`make cfg`（175 常量）、`lint.sh` & `lint_chip.sh` 0 警告/0 错误、新增 `directed/l2tlb_pwc.bin`（`9041 == 9041` 周期，14,243 指令 0 FM 差）、`fm_gate.sh` **69/69 PASS（0 FM 差、0 周期差）**、`compute-node` 27 窗 `rv64gc` Linux（27/27 DONE、约 1.377 亿指令 0 FM 差、27/27 UP 全等、26/27 PT 全等，`s02` 1 处错路投机差 3 拍重收敛至末尾全等）。
+  - `rtl`：`make cfg`（175 常量）、`lint.sh` & `lint_chip.sh` 0 警告/0 错误、新增 `directed/l2tlb_pwc.bin`（`9041 == 9041` 周期，14,243 指令 0 FM 差）、`fm_gate.sh` **69/69 PASS（0 FM 差、0 周期差）**、`compute-node..10` 27 窗 `rv64gc` Linux（27/27 DONE、约 1.377 亿指令 0 FM 差、27/27 UP 全等、26/27 PT 全等，`s02` 1 处错路投机差 3 拍重收敛至末尾全等）。
 
 ## EXP-055 后端指令窗口扩展（`PRF=256 / ROB=256`）与 `ren` 公共原语降深度
 
@@ -208,7 +208,7 @@
   - 副产品发现：`462.libquantum` 停滞根因为 16 项 L1D MSHR 100% 饱和（`MLP = 15.07/16`）叠加 L1D Berti 预取 64% 晚发（`PF_LATE 18.4/28.7`）与单通道 DDR4 排队延迟（`MissLat 71.9 cyc`），需后续通过私有 L2 / 更深 LLC 预取 / MSHR 扩容解锁。
 - **RTL 落地、Yosys 综合（`compute-node`，`strash;balance;map`）与门禁**：
   - 仅参数化 8 个 wrapper 写死的 `rob_idx` / `rob2dis_free` 位宽，并针对 `ren`（原 100 层）做三处零周期公共原语降深度重构（`ren_dep_check` 两级旁路、`ren_elim_sel` 3 级 Kogge-Stone 指针跳跃、`ren_rat` `snapshot` 去 `fire`）：`ren` **100 → 91 层**（`586,315` cells，低于原 128/128 的 97 层）、`prf` **25 层**（`614,529`）、`rob` **64 层**（`897,972`）、`isu` **50 层**（`1,018,639`）。
-  - 验证：`lint_chip` 0、`tests/ren_elim_sel` 100k 0 不一致、`fm_gate` **68/68（0 FM 差、0 周期差）**、`trace-model` `comb_graph` 0 / 62+68 门禁 / Linux 启动、`compute-node` 27 窗 `rv64gc` Linux **137,700,051 指令 0 FM 差且 27/27 PT/UP 100% 全等**。
+  - 验证：`lint_chip` 0、`tests/ren_elim_sel` 100k 0 不一致、`fm_gate` **68/68（0 FM 差、0 周期差）**、`trace-model` `comb_graph` 0 / 62+68 门禁 / Linux 启动、`compute-node..10` 27 窗 `rv64gc` Linux **137,700,051 指令 0 FM 差且 27/27 PT/UP 100% 全等**。
 
 ## EXP-054 L1 解耦 Breadcrumbs 与 Berti 融合及 LLC SMS 空间预取体系评估
 
@@ -306,7 +306,7 @@
   2. **复用 `rtl/common` 公共原语与双路径**：`front_pd_info.sv` 用 `ttg_pick_k #(.N(FETCH_WIDTH), .K(2))` 替代两级 `ttg_first_set` + 前缀或；`front_head_fix.sv` 与 `bpu_hist_vec.sv` 按 `rtl/common/ttg_*.sv` 统一风格补齐 `` `ifdef SYNTHESIS ``（综合走并行树/桶形移位，仿真走快速行为路径，`fe_clean_eq_tb` 仿真提速 **3.6×**）。
   3. **Phase 2（微架构去补丁）**：P2-1 删除 `dcache`/`wb`/`mem_top` 上跨子系统 `fdip_snoop_dirty`/`fdip_snoop_line`，改为 `icache_fdip` 发射前经既有 `dc_req`/`dc_resp` 做 1 拍 DCache/WB/MSHR/fill 探针；在 `axi_cpu_port_chan` 通道 0 增加 `CLEAR_ON_POP=1`（对应 `SimCpu.cpp`）根治 AXI 响应回波并删除 `resp_popped_q`；`icache_top.cpp` 补齐 32 KiB L1I 数据阵与 `Blocked::StaleIcache`。P2-2 用显式 1-bit `pf_inst_hi` 贯通前端到 `rob_trap_ctrl` 替代 `inst->diag_val[1]` 搭便车。
   4. **顺带修复既有模型缺陷**：`LsuPipeTranslate.cpp` 命中 STLF 候选（`c.v == true`）时不写 `cam_ok`，消除 `RC_DATA` 等待 SDU 期间错误缓存 oracle `m.rs2` 导致的 Linux `s01`/`s09` 分叉。
-- **综合对比（`compute-node`，`SYNTH_LIGHT=1 SYNTH_MEM=1 SYNTH_LTP=1 SYNTH_NO_MEMPRIO=1 strash;balance;map`）**：
+- **综合对比（`compute-node..06`，`SYNTH_LIGHT=1 SYNTH_MEM=1 SYNTH_LTP=1 SYNTH_NO_MEMPRIO=1 strash;balance;map`）**：
   - `front_top`：`1,582,763 / 356` → **`1,159,189 (−26.8%) / 216 层 (−39.3%)`**
   - `bpu`：`504,078 / 272` → **`410,093 (−18.6%) / 197 层 (−27.6%)`**
   - `icache`：`916,659 / 106` → **`389,270 (−57.5%) / 114 层`**
@@ -314,7 +314,7 @@
   - `axi_cpu_port_adapter` `222→227 / 9`、`rob` `466,029→466,653 / 64`、`dcache_bank` `142,429 / 12`、`dcache_s2_ld` `5,097 / 37`、`dcache_wb` `23,334 / 49`。
 - **验证**：
   - 性能（全量 SPEC06 INT 386/386 点，0 失败）：合并前 vs EXP-051 为 **+0.020%**；合并后最新 `main`（`4d4534f`，`res_exp053_main_386`）实测 **`13.48 分/GHz`**（vs EXP-052 `13.49 /GHz` **`−0.05%`**、vs EXP-051 `13.42 /GHz` **`+0.50%`**；`gobmk +0.28%`、`sjeng +0.14%`，仅双稳态点 `403.gcc sp13 −25.8%` 拖累 `gcc −0.45%`，其余 384/386 点全在 ±2% 内）；
-  - 变基至最新 `main`（`4d4534f` + `28840c8`，含 EXP-052 + `de5fdb9`）后全套复验：`comb_graph.py --check` 0 违例、`run_gate` 62/62 + `PF_ENABLE=0` 62/62 + `run_gate_c` 68/68、`linux_check.sh` 到 `rv64 login:`（0 oops/panic）；RTL `gen_cfg.sh` 171 常量 0 差异、`lint_chip` 0、`common_prims` 100k PASS、`ren_elim_sel` 100k PASS、`fe_clean_eq_tb` 双路径（`SIM` 0.038s / `SYNTHESIS` 0.138s）0 错、`fm_gate.sh` **68/68 PASS 0 周期偏差**；Linux 27 窗（`compute-node` `out_exp053_main`，合计 **137,700,065 条指令**）**0 FM 不一致、`s01..s26` 26/26 PASS、27/27 段 `150,175` PT / `150,175` UP bins 100% 全等**（原 EXP-052 `s17` 4 拍差异同步归零）。
+  - 变基至最新 `main`（`4d4534f` + `28840c8`，含 EXP-052 + `de5fdb9`）后全套复验：`comb_graph.py --check` 0 违例、`run_gate` 62/62 + `PF_ENABLE=0` 62/62 + `run_gate_c` 68/68、`linux_check.sh` 到 `rv64 login:`（0 oops/panic）；RTL `gen_cfg.sh` 171 常量 0 差异、`lint_chip` 0、`common_prims` 100k PASS、`ren_elim_sel` 100k PASS、`fe_clean_eq_tb` 双路径（`SIM` 0.038s / `SYNTHESIS` 0.138s）0 错、`fm_gate.sh` **68/68 PASS 0 周期偏差**；Linux 27 窗（`compute-node..10` `out_exp053_main`，合计 **137,700,065 条指令**）**0 FM 不一致、`s01..s26` 26/26 PASS、27/27 段 `150,175` PT / `150,175` UP bins 100% 全等**（原 EXP-052 `s17` 4 拍差异同步归零）。
 
 ## EXP-052 RV64GC `c.mv` 规范化与组内 1-hop 关键链移动消除 + `ren` 降深度
 
@@ -453,7 +453,7 @@
   - 零外部端口改动：通过既有 `out_tage_idxs[*][0]`（10 位）透传 `blk_id`，删 22 个旧 16-bank 文件，新增 `bpu_types_pkg.sv`、`bpu_ftb_tab.sv`、`bpu_ftb_tage.sv`、`bpu_ftb_itt.sv`、`bpu_ftb_brq.sv`、`bpu_ftb_arrays.sv` 并重写 `bpu.sv`（更新 `bpu_stage_pkg.sv`、`bpu_ctl.sv`、`bpu_pdq.sv` 与 `docs/modules/bpu.md`）；
   - **Lint**：`scripts/lint.sh rtl/frontend/bpu` 与 `scripts/lint_chip.sh` 均 **0 warnings / 0 errors**；
   - **裸机等价（`fm_gate.sh`）**：**67/67 PASS，0 FAIL，0 SKIP，0 FM 不一致，0 周期偏差**（`coremark` `275,332 == 275,332`，较 `main` −5.28%；`dhrystone` `102,229 == 102,229`，−6.13%；`itt-dispatch` `208,168 == 208,168`，−3.36%；`coremark` `PT`/`UP` 指纹 276/276 bins 全等）；
-  - **`rv64gc` + `Sv39` Linux 26 段检查点对齐（`compute-node`/`compute-node`，`s01..s26`，每段 400 万周期，合计 1.04 亿周期）**：累计验证 **132,473,668 条真实指令**，**26/26 段全部 PASS、0 FM 不一致、全程 `PT`（103,974/103,974 bins）与 `UP`（103,144/103,144 bins）指纹 0 差异**（一并补齐 `LsuPipeInternal.h::ms_load_value` 对 `m.atnt=1` 污染地址 store 的旧物理地址 STLF 前递，一次性消除原 `s10`/`s15` 两处分叉）；
+  - **`rv64gc` + `Sv39` Linux 26 段检查点对齐（`compute-node`，`s01..s26`，每段 400 万周期，合计 1.04 亿周期）**：累计验证 **132,473,668 条真实指令**，**26/26 段全部 PASS、0 FM 不一致、全程 `PT`（103,974/103,974 bins）与 `UP`（103,144/103,144 bins）指纹 0 差异**（一并补齐 `LsuPipeInternal.h::ms_load_value` 对 `m.atnt=1` 污染地址 store 的旧物理地址 STLF 前递，一次性消除原 `s10`/`s15` 两处分叉）；
   - **Yosys 综合（`compute-node`，`SYNTH_ABC="strash;balance;map" SYNTH_NO_MEMPRIO=1`）**：`bpu` **`549,458 → 274,811 cells`（−50.0%）**，深度 **`134 → 131` 层**（最长路径仍在原有 `u_spec.aras_q → spec_d`，新块级逻辑未引入新关键路径）；`front_top` **`898,333 cells` / `153` 层**。
 - **结论**：里程碑 A 采用 **块级 FTB + 1-Ahead + S2 兜底（`ah1_4k_a2k1k` + `FTB_BRQ=2`，无 `of2` 组合环、无 `S1 mini-TAGE`）**，全量 SPEC06 INT **+8.48%（`13.14 分/GHz`）** 且 RTL `bpu` 单元数直接减半（**−50.0%**）。数据在 NFS `$CLUSTER_DATA_DIR/spec06_rv64gc/tm/res_ftb*` 与 `$CLUSTER_DATA_DIR/rtl_ftb/`。
 
@@ -502,7 +502,7 @@
   - L1I（32 KiB 8 路）：`ICACHE_REPL=rr|plru|srrip`，每组 16 位状态在 `ICacheTop` 里，命中在 IDLE 查找后更新，回填在 `finish_refill` 更新，受害路在 `latch_mem_refill` 选。
   - TLB（ITLB/DTLB 各 64 项全相联）：`TLB_REPL=rr|nru|plru`，先选无效项。
   - `LLC_PF_LOW`（预取填充以低优先级插入）没有作用：默认配置没有 LLC 预取器。
-- **SPEC 测量**：29 个 rv64gc SPEC06 点（12 个程序各取权重最高的若干点，`pts_names.txt`），stub 检查点、10M 详细预热 + 10M 测量、`PF_ENABLE=1 PMU=1`、`RVC=1`，compute-node/08。按程序加权 CPI 求加速，再取 12 个程序的几何平均（`cmp2.py`）。
+- **SPEC 测量**：29 个 rv64gc SPEC06 点（12 个程序各取权重最高的若干点，`pts_names.txt`），stub 检查点、10M 详细预热 + 10M 测量、`PF_ENABLE=1 PMU=1`、`RVC=1`，compute-node。按程序加权 CPI 求加速，再取 12 个程序的几何平均（`cmp2.py`）。
 
 | 配置（相对 rr） | 几何平均 | 主要变化 |
 |---|---|---|
@@ -1166,7 +1166,7 @@ Berti 的结构问题：140～860 个 PC 抢 16 个 delta 表项，平均只有 
   - **能不能替换 h1**：不能。`PF_SDIP=1` 在 libquantum 上所有点 −19% ~ −25%（`PF_SDIP_LA=16/32` 变得更差，−28.7% / −31.3%，所以不是前瞻距离不够；原因没有进一步查，疑似 h1 的 LLC-only 下一行引擎和"每次 8 步突发"对 libquantum 这种高带宽流有关），omnetpp −3% ~ −5%，而 `PF_SDIP=2` 保住了这些程序。所以只有"sdip 在前、h1 在后"（`PF_SDIP=2`）成立；`PF_SDIP=1` 的 12 程序几何平均只有 +0.10%。
 - **回退点**：`PF_SDIP=2` 下 xalancbmk sp34（−15.5%）、omnetpp sp22（−9.1%）的兜底预取（下一行、新指针后 8 行）准确率很低（9%、<1%），门控门槛 1/16 太松；没有扫门槛和 8 行的参数，没有进一步查 mcf sp20/sp60、gcc sp36、astar sp27。
 - **RTL 代价估计（没有做）**：① 重命名阶段：每个物理寄存器 22 位标签（128 × 22 位）加一个规则网络（加/移位/shNadd/自增/栈槽，同组内要旁路），每个重命名槽读两个标签、写一个，8 槽/拍；比 `ren` 现有关键路径的深度不详，需要综合；② load 要把 dsig（32 位）和链信息（PC、实例号、移位）带到提交（ROB/LDQ 每项约 +70 位），L1D 第 2 级要多收 PC 和 VA 旁带；③ 提交阶段：32 项值表、64 项关系表训练，按提交宽度（8）的 load 数处理；④ 每个候选一次额外 DTLB 探测（每周期最多 4~8 个，模型未限速）；⑤ `RES=1` 需要 L1D 数据阵列读口（间接部分）；填回触发需要按"填回行的元素"读数据（可从填回缓冲区读，不用阵列口）；⑥ 上一行表每周期 4 读 4 写。状态合计约 2.6 KB，对比 h1 的 418 bit。重命名阶段的标签网络和 DTLB 探测口是主要的实现风险。
-- **可复现**：`PF_SDIP=2 PF_ENABLE=1 FASTWARM=1000000 PMU=1`（运行时环境变量）；服务器 `<cluster-work>/sdip/res/{full_sd1,full_sd2,ctl,sd1,sd2,sd1r0,sd1_noind,sd2_noind,p30_*}`、`<cluster-work>/sdip2/res/{sd1,sd2,sd1_la16,sd1_la32}`；构建与批跑见 docs/SERVER.md。`full_sd1r0`（`PF_SDIP=1 PF_SDIP_RES=0` 全量）按用户要求停掉，没有跑完。
+- **可复现**：`PF_SDIP=2 PF_ENABLE=1 FASTWARM=1000000 PMU=1`（运行时环境变量）；服务器 `<cluster-work>/sdip/res/{full_sd1,full_sd2,ctl,sd1,sd2,sd1r0,sd1_noind,sd2_noind,p30_*}`、`<cluster-work>/sdip2/res/{sd1,sd2,sd1_la16,sd1_la32}`；构建与批跑见 本地集群配置。`full_sd1r0`（`PF_SDIP=1 PF_SDIP_RES=0` 全量）按用户要求停掉，没有跑完。
 - **没有做**：RTL；全量上的 `RES=0`；自适应距离；兜底门控与 8 行参数的扫描；ROB 死锁之外的失败点分析；对 EXP-014 的缓存替换和 EXP-018 SMS 的对比；GAP/PolyBench 点（我们的标准分数是 SPEC INT）。
 
 ## EXP-025 前端带宽拆分、I$ 容量与替换、间接跳转预测（多表 ITT）
@@ -1362,7 +1362,7 @@ Berti 的结构问题：140～860 个 PC 抢 16 个 delta 表项，平均只有 
 - **面积依据**：入队写口数 8×5=40 → 7+6+4+4+5=26（−35%）；RTL 只是少实例化通道，没做综合，**没有量面积**。
 - **验证**：trace-model gate 63/63（基线按新默认重生成，20 个程序周期变化，全部 difftest 通过）；RTL `lint.sh`、`lint_chip.sh` 0 警告；fm_gate 67/67，周期与 trace-model（`LSU_PIPE_NOWD=1`）0 处不同。trace-model Linux 到 `rv32 login:`，mismatch 0RTL Linux（`SOC_FM=1 SOC_TB_FM=1`，逐条对比函数模型）也到 `rv32 login:`，不一致 0（登录后手动停止仿真，约 3.7 h 墙钟）。综合（`synth_cfg.sh`，Yosys 单元数代理）：`isu` 全 8 入队 1,039,339 → 7/6/4/4/5 入队 843,910，**−18.8%（−195k 单元）**。**没跑**：小 LLC 检查、顶层时序/WNS。
 - **未覆盖**：全量只比了 7/6/4/4/5 的快速预热；omnetpp 仍 −0.94%，接近判据；INT 7、LD 6 比发射口数（INT 6 口、LD 4 口）还宽，是否还能降没有试；未测时序（写口少应有利）。
-- **复现**：`CFG_*_IQ_ENQ_WIDTH` 用 `-D`（`EXTRA_CXXFLAGS`）；SPEC 用 `scripts/pf/run_eval.sh`，`PF_ENABLE=1 PMU=1 FASTWARM=1000000`，点列表 `points_full.txt`；服务器用法见 [SERVER.md](SERVER.md)。
+- **复现**：`CFG_*_IQ_ENQ_WIDTH` 用 `-D`（`EXTRA_CXXFLAGS`）；SPEC 用 `scripts/pf/run_eval.sh`，`PF_ENABLE=1 PMU=1 FASTWARM=1000000`，点列表 `points_full.txt`；服务器用法见 本地集群环境配置。
 
 ---
 

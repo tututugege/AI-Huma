@@ -32,7 +32,7 @@
 - **`rtl`**：
   - `make cfg` 177 常量 **0 差异**；`lint_chip.sh` **0 警告 / 0 错误**；
   - `fm_gate.sh`（`SOC_FM=1`）：**69/69 PASS、0 FAIL、0 SKIP、0 FM 不一致、0 周期偏差**；
-  - **`compute-node/07` 8 线程静态 `soc_tb` `rv64gc` + `Sv39` Linux 26 窗对齐（`s01..s26`，~1.326 亿指令）**：**26/26 PASS、0 FAIL、0 FM 不一致、26/26 全部 PT/UP 指纹 100% 逐拍全等**。
+  - **`compute-node` 8 线程静态 `soc_tb` `rv64gc` + `Sv39` Linux 26 窗对齐（`s01..s26`，~1.326 亿指令）**：**26/26 PASS、0 FAIL、0 FM 不一致、26/26 全部 PT/UP 指纹 100% 逐拍全等**。
 
 ## 4. 28nm PDK HPC+ DC 综合结果（`ssg0p81v125c`, `0.50 ns / 2.0 GHz`）
 
