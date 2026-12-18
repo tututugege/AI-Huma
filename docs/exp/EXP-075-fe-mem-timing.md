@@ -86,5 +86,5 @@
 | RTL `fm_gate`（合成宏 + 随机初值） | `-DSYNTHESIS SOC_FM=1 SOC_XINIT_UNIQUE=1 SOC_TB_RAND_INIT=1 SOC_TB_FM_STRICT=1`：**77/77 PASS、0 FAIL** |
 | RTL `riscv-tests` | `riscv_tests_gate.sh`：**152/152 PASS、0 FAIL**（1 SKIP `rv64ui-ma_data`） |
 | RTL 全片 SoC 门禁 | `soc_gate.sh`（`chip_top`, `DDR_DATA_W=64/128`, `--assert`, `axi_unit`）：**11/11 PASS、0 FAIL、0 AXI4/SVA 错误** |
-| **集群 Linux 26 窗对齐（`s01..s26`）** | `compute-node/08` 8 线程静态 `core_tb`（每窗 510 万指令，合计 ~1.326 亿指令，`$CLUSTER_DATA_DIR/mem_opt_1130/linux_v2/out_segs/`）：**26/26 PASS、0 FAIL、0 FM 差、全部 PT/UP 指纹 100% 逐拍全等** |
+| **集群 Linux 26 窗对齐（`s01..s26`）** | `compute-node` 8 线程静态 `core_tb`（每窗 510 万指令，合计 ~1.326 亿指令，`$CLUSTER_DATA_DIR/mem_opt_1130/linux_v2/out_segs/`）：**26/26 PASS、0 FAIL、0 FM 差、全部 PT/UP 指纹 100% 逐拍全等** |
 | **集群 Linux 140M 完整启动** | `compute-node` 8 线程静态 `core_tb`（`$CLUSTER_DATA_DIR/mem_opt_1130/linux_v2/out_boot/summary.txt`）：**PASS（`login=1`，`125,699,786` 条指令 0 FM 差，全程 `279/279` 个 50 万拍 PMU 区间一级事件 100% 逐拍全等）** |

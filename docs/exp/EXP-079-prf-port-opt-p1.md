@@ -81,5 +81,5 @@
   - `make cfg`：`172` 常量与实验分支 0 差；`diff -rq rtl/ ../rtl-prf-p1/rtl/` 为空；全仓 `lint.sh`（41 目录）+ `lint_chip.sh` + `lint_soc.sh` 0 告警/错误。
   - `SOC_FM=1 SOC_SVA=1 SOC_ASSERT=1 SOC_XINIT_UNIQUE=1` `fm_gate.sh`：**78/78 PASS**（相对 [ref_cycles.txt](../../rtl/scripts/ref_cycles.txt) 0 周期差）。
   - `soc_gate.sh`（`DDR_DATA_W=64/128`）：**11/11 PASS**（`FAIL=0`）。
-  - Linux 26 窗对齐（`compute-node/05/08`，共 `132,600,077` 条指令）：**26/26 PASS**，PT/UP 逐拍 100% 全等，0 FM 偏差。
+  - Linux 26 窗对齐（`compute-node`，共 `132,600,077` 条指令）：**26/26 PASS**，PT/UP 逐拍 100% 全等，0 FM 偏差。
 - **后续 Phase 2 规划**（已更新至 [TODO.md](../TODO.md)）：在 Phase 1 `24R/11W` 基础上探索 BRU 并入 INT IQ、基于 `iss_rr_reg` 的 RR 拍读口动态仲裁与取消重发（目标压至 12–16 读口）以及多 bank / 定制寄存器堆替换。

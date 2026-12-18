@@ -41,3 +41,11 @@ tmp/
 /rtl-*/
 /trace-model-*/
 /function-model-*/
+
+# Internal compute cluster & local environment (keep local, never commit)
+docs/SERVER.md
+.agents/skills/ai-huma-eda/
+scripts/agent_flow/eda_lock.sh
+scripts/agent_flow/eda_run_gate.sh
+local.env
+*.local.env

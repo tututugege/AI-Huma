@@ -16,7 +16,7 @@ Synopsys DC（`compile_ultra` + TSMC 28nm HPC+）单次签核综合耗时 `0.7�
 | **Tier 2a** | Synopsys DC 快速综合（`dc-ultra-relax`） | [run_tier2_dc_fast.sh](../../rtl/scripts/run_tier2_dc_fast.sh) | 需 `<1%` 精准含真宏面积或导出 `.ddc` | 以 `5.00 ns` 宽松时钟运行 `compile_ultra -no_autoungroup -no_boundary_optimization -no_design_rule`，再切换回目标时钟 `update_timing` 报时序并导出 `<mod>.ddc`；预热复制 `alib-52` 至节点本地 `/tmp` 消除 `$HOME` NFS 锁争用；非 SoC 核心模块过滤 `/rtl/soc/` 消除 `soc_axi_checker.sv:16` `string`（`VER-700`/`VER-518`）报错 |
 | **Tier 2b** | Synopsys DC 自底向上 `.ddc` 增量拼装 | [run_tier2b_dc_inc.sh](../../rtl/scripts/run_tier2b_dc_inc.sh) | 只改前端胶水或单一子模块（`bpu` / `icache`） | 预加载 `bpu.ddc`（`20M`）与 `icache.ddc`（`18M`）并设 `set_dont_touch`，过滤非包子模块源码仅重编 `front_top` 胶水逻辑 |
 
-- **统一入口**：[rtl/scripts/fast_ppa.sh](../../rtl/scripts/fast_ppa.sh) 统一封装 Tier 0 ~ Tier 2b CLI，支持 `--host compute-node` 自动 SSH 分发，并显式拦截在无 `/eda-tools/pdk/TSMC28` 主机（如 `dev-host`）或 `cluster-login` 上直接执行重综合任务。
+- **统一入口**：[rtl/scripts/fast_ppa.sh](../../rtl/scripts/fast_ppa.sh) 统一封装 Tier 0 ~ Tier 2b CLI，支持 `--host <compute-node>` 自动 SSH 分发，并显式拦截在无 `/eda-tools/pdk/TSMC28` 主机（如 `dev-host`）或 `jump-host` 上直接执行重综合任务。
 
 ## 3. 全量实测对比结果（vs Tier 3 `compile_ultra` GT）
 
@@ -49,15 +49,15 @@ Synopsys DC（`compile_ultra` + TSMC 28nm HPC+）单次签核综合耗时 `0.7�
 
 ```bash
 # 1. 调 SRAM / 表项参数前（<1s）：在 dev-host 自动转发至 eda 看宏颗数、面积、Padding 浪费与访问下界
-bash rtl/scripts/fast_ppa.sh --tier 0 --mod all --host compute-node
-bash rtl/scripts/fast_ppa.sh --tier 0-elab --mod front_top --host compute-node
+bash rtl/scripts/fast_ppa.sh --tier 0 --mod all --host <compute-node>
+bash rtl/scripts/fast_ppa.sh --tier 0-elab --mod front_top --host <compute-node>
 
 # 2. 改 RTL 后日常主力评估（1–12 min，提速 14x-49x）：看面积变化、关键路径与按 1.65x 估算 Fmax
-bash rtl/scripts/fast_ppa.sh --tier 1 --mod front_top --host compute-node
+bash rtl/scripts/fast_ppa.sh --tier 1 --mod front_top --host <compute-node>
 
 # 3. 需验证含真宏精准面积或局部重编拼装（~30–76 min）：Tier 2a / Tier 2b
-bash rtl/scripts/fast_ppa.sh --tier 2a --effort dc-ultra-relax --mod bpu --host compute-node --out $CLUSTER_DATA_DIR/out/bpu_relax
-bash rtl/scripts/fast_ppa.sh --tier 2b --mod front_top --bpu-ddc ... --icache-ddc ... --host compute-node --out $CLUSTER_DATA_DIR/out/ft_inc
+bash rtl/scripts/fast_ppa.sh --tier 2a --effort dc-ultra-relax --mod bpu --host <compute-node> --out $CLUSTER_DATA_DIR/out/bpu_relax
+bash rtl/scripts/fast_ppa.sh --tier 2b --mod front_top --bpu-ddc ... --icache-ddc ... --host <compute-node> --out $CLUSTER_DATA_DIR/out/ft_inc
 ```
 
-**结论**：日常优化建议采用 **「Tier 0 预筛宏与 Padding → Tier 1（Yosys+PT）分钟级 RTL 迭代与排序 → Tier 2a/2b 确认含真宏前端精准面积与拼装 → 合入 `main` 前跑 Tier 3 `compile_ultra` 签核」** 的四层工作流，详细对比表与脚本口径同步见 [../../rtl/docs/09-synthesis-report.md](../../rtl/docs/09-synthesis-report.md) §22 与 [../SERVER.md](../SERVER.md)。
+**结论**：日常优化建议采用 **「Tier 0 预筛宏与 Padding → Tier 1（Yosys+PT）分钟级 RTL 迭代与排序 → Tier 2a/2b 确认含真宏前端精准面积与拼装 → 合入 `main` 前跑 Tier 3 `compile_ultra` 签核」** 的四层工作流，详细对比表与脚本口径同步见 [../../rtl/docs/09-synthesis-report.md](../../rtl/docs/09-synthesis-report.md) §22 与 本地集群环境配置。

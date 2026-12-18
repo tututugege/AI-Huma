@@ -25,7 +25,7 @@
 |---|---|
 | gate（62 个基础程序、同一批关预取、68 个 C 程序） | `scripts/run_gate.sh build/simulator <out>`；`PF_ENABLE=0 BASELINE=results/baseline/baseline_nopf.csv scripts/run_gate.sh ...`；`scripts/run_gate_c.sh build/simulator <out>` |
 | 大程序 | dhrystone、coremark（`rtl/programs/big`）、memory-stress；标准周期在 `trace-model/docs/PROJECT.md` |
-| Linux | `scripts/linux_check.sh <模拟器> <镜像>`，从复位到 `rv64 login:`（镜像路径见 [SERVER.md](SERVER.md)） |
+| Linux | `scripts/linux_check.sh <模拟器> <镜像>`，从复位到 `rv64 login:`（镜像路径按本地 `local.env` 配置） |
 | 调度检查 | `scripts/comb/comb_graph.py --check` |
 | small-LLC | `scripts/llc_small_check.sh`：64 KiB LLC 检查 DDR 写回路径 |
 
@@ -41,7 +41,7 @@
 | `soc_gate.sh` | lint_soc + AXI 单元测试 + `soc_tb` 定向测试；`--linux` 跑 BootROM → OpenSBI → Linux |
 | `riscv_tests_gate.sh`、`tools/fuzz/` | 官方 riscv-tests（152 个）、随机指令对拍 |
 | Linux | 快速：`linux_segments_cmp.sh`（26 窗，RTL 对模型的 PT / UP 指纹 + 逐条检查）；完整：`linux_gate.sh`（8 线程 `core_tb`，从复位到登录） |
-| 综合 | `scripts/fast_ppa.sh --tier 0\|1\|2a\|2b\|2c`（[EXP-071](exp/EXP-071-fast-ppa-eval.md)）；日常精细时序走 **Tier 2c**（`extract_char.tcl` + `run_tier2c_dc_local.sh`，4 核标准 `compile_ultra`）+ **Tier 2b `--pt-only`**（3 分钟 `.ddc` 换血 + PT CCS 全局 STA）+ `extract_paths.tcl` 白盒 JSON；全量 DC 签核在 `eda` 夜间跑（[SERVER.md](SERVER.md)） |
+| 综合 | `scripts/fast_ppa.sh --tier 0\|1\|2a\|2b\|2c`（[EXP-071](exp/EXP-071-fast-ppa-eval.md)）；日常精细时序走 **Tier 2c**（`extract_char.tcl` + `run_tier2c_dc_local.sh`，4 核标准 `compile_ultra`）+ **Tier 2b `--pt-only`**（3 分钟 `.ddc` 换血 + PT CCS 全局 STA）+ `extract_paths.tcl` 白盒 JSON；全量 DC 签核在计算集群夜间跑 |
 
 ### 3.3 默认就对
 
@@ -122,7 +122,7 @@
 
 ### 7.5 机器负载
 
-- 综合（Yosys / DC）在 `compute-node` ~ `compute-node` 跑（Mac 有 Yosys + yosys-slang，PrimeTime / DC 只在 `eda`）。同一台机器上综合和整核 Verilator 编译 / 仿真不同时跑；综合最多 2 个并行，大模块（`lsu`、`bpu`、`front_top`、`back_top`、整芯片）一次 1 个。
+- 综合（Yosys / DC）在计算集群（`remote-cluster`）跑（Mac 有 Yosys + yosys-slang，PrimeTime / DC 仅位于计算集群）。同一台机器上综合和整核 Verilator 编译 / 仿真不同时跑；综合最多 2 个并行，大模块（`lsu`、`bpu`、`front_top`、`back_top`、整芯片）一次 1 个。
 - 本机批量仿真最多 4 个并行任务。
 
 ## 8. 合入 main 的门槛与每晚回归（2026-11-29）
@@ -160,7 +160,7 @@
 
 ### 8.4 触发方式
 
-`dev-host` 上的 cron 每晚触发，`dev-host` 只做调度：拉 main、静态编译 trace-model 与 `core_tb`、拷到 NFS、经 `cluster-login` 把任务分到 `eda` 节点、早上收集结果；不在本机跑重任务。脚本和 crontab 一行放 `scripts/nightly/`（待写），用法写进 [SERVER.md](SERVER.md)。每晚全量 `dc-ultra` 对关键子模块加 `set_ungroup false` 保留接缝，产出次日 Tier 2c/2b 复用的基线 `.ddc` 与 `*_char.tcl`。
+开发机（`dev-host`）上的 cron 每晚触发，开发机只做调度：拉 main、静态编译 trace-model 与 `core_tb`、拷到集群共享存储、经跳板机把任务分到计算节点、早上收集结果；不在本机跑重任务。脚本和 crontab 一行放 `scripts/nightly/`（待写）。每晚全量 `dc-ultra` 对关键子模块加 `set_ungroup false` 保留接缝，产出次日 Tier 2c/2b 复用的基线 `.ddc` 与 `*_char.tcl`。
 
 ## 9. 多 Agent 协作与评审流程（Scheme C）
 
@@ -180,4 +180,4 @@
 3. **G3（`Reviewer` 终审：`Fast-Track` vs `Ready-to-Merge`）**：`rtl` Worker 完成全部门禁、Linux 26 窗与 SMIC 12nm 真 DC（Tier 2c + Tier 2b `--pt-only`）后，由 `Coordinator` 打包送 `Reviewer` 终审：
    - **`Fast-Track`（直通本地 `main`）**：当且仅当 `Reviewer` 签出 `verdict: "APPROVE"` **且** `fast_track_eligible: true`（满足 `trace-model`/`function-model` 0 改动、`fm_gate` 78/78 严格 0 周期差、Linux 26 窗 100% 全等、关键路径不退化且有明确纯增益、等价测试与文档 §7.3 全齐），由 `Coordinator` 派 `merger` Worker 串行 rebase 复验并合入本地 `main`（不自动 `git push`），向 `Owner` 发一行战报。
    - **`Ready-to-Merge`（待批队列）**：任何改变周期/IPC、微架构行为或存在权衡的改动，经 `Reviewer` G3 `APPROVE` 后写入 [READY_TO_MERGE.md](READY_TO_MERGE.md)，待 `Owner` 拍板后再走第 6 节合入 `main`。
-4. **集群防撞车纪律**：所有 `Worker` 提交 `eda` 仿真或综合任务前，**必须**通过 `scripts/agent_flow/eda_lock.sh` 申请/释放节点锁（强制执行 `sim` vs `synth` 互斥、大综合独占与全集群 DC 并发上限）。
+4. **集群防撞车纪律**：所有 `Worker` 提交计算集群仿真或综合任务前，**必须**通过本地集群节点锁脚本申请/释放节点锁（强制执行 `sim` vs `synth` 互斥、大综合独占与全集群 DC 并发上限）。

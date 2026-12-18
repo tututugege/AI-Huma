@@ -19,12 +19,16 @@ import sys
 import tempfile
 import time
 
-DEFAULT_SRAM_BASE = (
+DEFAULT_SRAM_BASE = os.environ.get(
+    "TSMC28_SRAM_BASE",
     "/eda-tools/pdk/TSMC28/sram/Front_End/timing_power_noise/NLDM/"
-    "temn28hpcphssrammacros_110a"
+    "temn28hpcphssrammacros_110a",
 )
-DEFAULT_YOSYS = "$CLUSTER_DATA_DIR/tools/oss-cad-suite/bin/yosys"
-DEFAULT_SLANG = "$CLUSTER_DATA_DIR/tools/oss-cad-suite/share/yosys/plugins/slang.so"
+DEFAULT_YOSYS = os.environ.get(
+    "YOSYS_BIN",
+    os.path.join(os.environ["OSS_CAD_BIN"], "yosys") if os.environ.get("OSS_CAD_BIN") else "yosys",
+)
+DEFAULT_SLANG = os.environ.get("YOSYS_SLANG_SO", "slang.so")
 
 SRAM_MACROS = [
     "tem5n28hpcplvta128x64m4swso_110a",
@@ -455,7 +459,7 @@ def eval_elab(mod, files_f, by_cell, yosys_bin, slang_so, sram_mode, sram_base):
 def main():
     print(
         "WARNING: scripts/ppa_est.py is deprecated (models legacy TSMC 28nm / 16-bank L1D; no SMIC 12nm or L2/L3).\n"
-        "         Use rtl/scripts/fast_ppa.sh (--tier 1|2a|2b) on compute-node for authoritative SMIC 12nm PPA.",
+        "         Use rtl/scripts/fast_ppa.sh (--tier 1|2a|2b) on compute nodes for authoritative SMIC 12nm PPA.",
         file=sys.stderr,
     )
     ap = argparse.ArgumentParser(description="Tier 0 fast PPA estimator for AI-Huma (DEPRECATED: TSMC 28nm)")
@@ -474,7 +478,7 @@ def main():
         rtl_root = os.path.abspath(args.rtl_root)
     else:
         cand1 = os.path.join(os.path.dirname(script_dir), "rtl")
-        cand2 = "$CLUSTER_DATA_DIR/fast_ppa_eval"
+        cand2 = os.environ.get("EDA_NFS_ROOT", "")
         rtl_root = cand1 if os.path.isdir(os.path.join(cand1, "rtl")) else cand2
 
     by_dw, by_cell = load_sram_catalog(args.sram_base)

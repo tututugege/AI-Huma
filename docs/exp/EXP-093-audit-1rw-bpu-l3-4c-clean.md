@@ -91,5 +91,5 @@
 | `rtl` 自研 FPU 等价单测（`fp_synth_check.sh`） | **2,349,995 / 2,349,995 全 0 差** |
 | `rtl` `fm_gate.sh`（`SOC_FM=1 SOC_SVA=1` + 默认 `SYNTH_FPU=1`） | **78/78 PASS、0 FAIL、0 SKIP、0 FM/SVA 错、与 `ref_cycles.txt` 0 周期差** |
 | `rtl` `soc_gate.sh`（`chip_top` w64, `--assert`） | **8/8 PASS、0 FAIL** |
-| 集群 Linux 26 窗（`compute-node/05/10`, 8 线程 `core_tb`, `SOC_FM=1 SOC_SVA=1`） | **26/26 PASS、0 FAIL，累计 132,600,041（132.60M）Sv39 指令 0 FM/SVA 错，PT/UP 指纹 100% 逐拍全等** |
+| 集群 Linux 26 窗（`compute-node`, 8 线程 `core_tb`, `SOC_FM=1 SOC_SVA=1`） | **26/26 PASS、0 FAIL，累计 132,600,041（132.60M）Sv39 指令 0 FM/SVA 错，PT/UP 指纹 100% 逐拍全等** |
 | SPEC06 INT 386/386（2 GHz, `PMU=1`） | **386/386 全通，`+1.22%`（`2.3277 → 2.3560`），`--strict` 0 恒等式违例** |

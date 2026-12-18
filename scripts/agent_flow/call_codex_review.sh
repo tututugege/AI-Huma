@@ -13,7 +13,8 @@ set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-CODEX_BIN="${CODEX_BIN:-$HOME/.local/bin/codex}"
+[ -f "$REPO_ROOT/local.env" ] && source "$REPO_ROOT/local.env"
+CODEX_BIN="${CODEX_BIN:-$(command -v codex || echo codex)}"
 POLICY_FILE="$REPO_ROOT/docs/agent_flow/REVIEW_POLICY.md"
 SCHEMA_FILE="$REPO_ROOT/docs/agent_flow/verdict_schema.json"
 SERIAL_LOCK="/tmp/ai_huma_codex_gatekeeper.flock"

@@ -125,4 +125,4 @@ EXP-060 曾对旧配置（64 KiB L1 / 4 MiB LLC）评估过经典 Store Sets，�
 结论：
 1. **零时序退化**：同工艺 SMIC 12nm Tier 1 下，`lsu` 加入 512 项 Store Sets 与 Post-DTLB 32b PA 检查后，逻辑级数 **60 → 59**、WNS **`−1.38 → −1.36 ns`（+0.02 ns）**，证明将旧 12-bit 组合违例检查改为 1 拍寄存 FF→FF `sta_chk_q` 反而收短了关键路径；`lp_mdp` 独立仅 34 级 / `1.09 ns`，完全不在 `lsu` 顶路径上。
 2. **极低面积代价**：SMIC 12nm 下 `lsu` 净增仅 **`+64.4k µm²`（`+0.064 mm²`）**，即可换取 SPEC06 INT 386/386 **`+3.22%`** 与 `dhrystone` **`−10.49%`** 收益。
-3. **工艺缩放参考**：同份 `rtl/store-set` `lsu` 在 SMIC 12nm 9T（`403.5k µm²`）下较 TSMC 28nm 12T（`1,250.8k µm²`）面积缩小 **3.10×**；同口径 SMIC 12nm Synopsys DC（`dc-ultra-fast`, `RVT+LVT`）在 `compute-node` / `compute-node` 完成后将补入 §5.2。
+3. **工艺缩放参考**：同份 `rtl/store-set` `lsu` 在 SMIC 12nm 9T（`403.5k µm²`）下较 TSMC 28nm 12T（`1,250.8k µm²`）面积缩小 **3.10×**；同口径 SMIC 12nm Synopsys DC（`dc-ultra-fast`, `RVT+LVT`）在 `compute-node` 完成后将补入 §5.2。

@@ -26,5 +26,5 @@ description: >-
 4. **阶段二并发（本机门禁 + `eda` 多节点并行扇出）**：
    - 本机：`bash scripts/fm_gate.sh build/core_fm/obj/core_tb build/gate`（默认并发已自适应 `min(nproc/2, 16)`，可传 `JOBS=16`）。
    - 仅当改动涉及 `memsys` / `soc` / `chip_top` 或用户要求全片验证时才跑 `soc_gate.sh`（脚本已自动把相对 `outdir` 转为绝对路径）：前面已跑过无参 `lint.sh` 时必加 `--skip-lint`，未改 AXI4 位宽转换加 `--skip-w128`，已编过可加 `--reuse-build`，且可与 `fm_gate.sh` 并发执行（两者总并发控制在本机 32T 内）。
-   - 若需补跑 SPEC06 386 点、Linux 26 窗或多模块 Tier 1 快速综合，按 [ai-huma-eda](../ai-huma-eda/SKILL.md) 扇出到多台空闲 `compute-node` ~ `compute-node` 节点**并行跑**，与本机编译/文档工作完全重叠（同节点不混跑 Verilator 与综合）。
+   - 若需补跑 SPEC06 386 点、Linux 26 窗或多模块 Tier 1 快速综合，扇出到多台空闲计算节点**并行跑**，与本机编译/文档工作完全重叠（同节点不混跑 Verilator 与综合）。
 5. **文档与门禁重叠**：等待本机/集群门禁期间同步撰写 `docs/exp/EXP-xxx.md`、`MAIN_RECORDS.md`、`PMU.md` §7、`TIMING.md`、`TODO.md`、`EXPLORATION.md`、`LOG.md`；门禁退出 0 后回填 commit SHA 并立刻执行 `python3 scripts/doc_lint.py`。

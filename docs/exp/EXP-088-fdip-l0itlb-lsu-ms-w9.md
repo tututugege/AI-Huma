@@ -40,4 +40,4 @@
 - **SPEC06 INT 386/386**（2 GHz, `PMU=1`, `--strict` 0 违例）：Geomean IPC **`2.3263 → 2.3260 (−0.01%)`**（`Ret/BadSp/FE/BE` 均 `±0.0 pp`）。
 - **`trace-model`**：`comb_graph.py --check` 0 违例；`run_gate` **62/62**、关预取 **62/62**、`run_gate_c` **68/68**（大程序 0 周期变化）。
 - **`rtl`**：`make cfg` 172 常量 0 差；全仓 `lint.sh`（41 目录 + `lint_chip`/`lint_soc`）0 告警；`fm_gate` **78/78 PASS**（0 SVA、0 FM、与 `trace-model` 0 周期差；`ref_cycles.txt` 仅更新 `rvc_cross_page 3576→3575` 与 `sv39_priv_itlb 3729→3727`）；`soc_gate` **10/10 PASS**。
-- **Linux 26 窗（`out_w9_26w`，`compute-node/09` 8 线程 `core_tb` + `SOC_TB_FM=1`）**：**26/26 PASS**（0 FAIL，PT/UP 指纹 100% 全等）。
+- **Linux 26 窗（`out_w9_26w`，`compute-node` 8 线程 `core_tb` + `SOC_TB_FM=1`）**：**26/26 PASS**（0 FAIL，PT/UP 指纹 100% 全等）。

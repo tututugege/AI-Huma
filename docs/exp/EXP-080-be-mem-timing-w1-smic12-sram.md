@@ -26,7 +26,7 @@
 4. **`l3_slice.sv` / `l3_cache.sv` + `AXI_L3.cpp`**：同架构解耦 + **Tag SRAM 与 Data SRAM 双 2 拍读保持**（`tag_rd_hold_q` + `data_rd_hold_q`，0 额外延迟，均带 SVA 断言）。
 
 ### 2.3 全芯片 SMIC 12nm 真实 SRAM 宏库（`SYNTH_SMIC12_SRAM`）
-使用 `compute-node` Synopsys VMC（`/eda-tools/software/synopsys/embedit/W-2024.09-SP1/bin/vmc`）与 `lc_shell` 生成 **17 颗 SMIC 12nm SFe LVT 外围真实 SRAM/RF 宏**（统一 `ssgs_ccw0p72vn40c` 角，存放于 `$CLUSTER_DATA_DIR/smic12_sram_db/`），并替换 `ttg_sram_1rw.sv` / `ttg_sram_1r1w.sv` 中的 `SYNTH_TSMC28_SRAM`：
+使用 `compute-node` Synopsys VMC（`/eda-tools/software/synopsys/embedit/W-2024.09-SP1/bin/vmc`）与 `lc_shell` 生成 **17 颗 SMIC 12nm SFe LVT 外围真实 SRAM/RF 宏**（统一 `ssgs_ccw0p72vn40c` 角，存放于 `$SMIC12_SRAM_DB_DIR/`），并替换 `ttg_sram_1rw.sv` / `ttg_sram_1r1w.sv` 中的 `SYNTH_TSMC28_SRAM`：
 - **L1D / BPU / Bingo PHT / STLB**：高速 1RW RF（`1p11sasrl128s`）：`256×64_wm`（`3,280.5 µm²`）、`256×72_wm`（`3,577.4 µm²`）、`512×168` 单宏 L2 Tag（`12,283.9 µm²`）、`64×32/64`、`128×64/136`、`256×140`、`512×8/72`；
 - **L2 Data / L1I Data / SoC SRAM**：高速 1RW SRAM（`1p11sassl01ms`）：`512×256`（`23,064.3 µm²`）、`1024×256`（`40,578.2 µm²`）、`1024×32/64`；
 - **L3 Tag+Meta**：高密度/性能 1RW SRAM（`1p11sadcl02ms`）：单宏 `4096×272`（`129,562.5 µm²`，免 8:1 bank mux）；

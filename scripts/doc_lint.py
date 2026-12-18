@@ -64,7 +64,7 @@ STALE_PATTERNS = [
     (r"\bbpu_ub_track|\bbpu_updq\b|\bbpu_ub_look\b|\bbpu_ftb_tage\.sv", "deleted BPU RTL file"),
     (r"gen_backtop\.py|gen_soc_top\.py", "deleted RTL generator (back_top / soc_top are hand-maintained)"),
     (r"-Wno-UNOPTFLAT", "-Wno-UNOPTFLAT was removed from every lint / build script (2026-11-28)"),
-    (r"本机未(安)?装 ?Yosys", "Yosys + yosys-slang are installed on the Mac (only dev-host has none)"),
+    (r"本机未(安)?装 ?Yosys", "Yosys + yosys-slang are installed on the Mac (only headless Linux dev hosts lack one)"),
     (r"SOC_FM=1[^`]*tb/soc/build\.sh|fm_gate\.sh[^`]*obj/soc_tb\b", "the per-commit FM testbench is tb/core/build.sh -> obj/core_tb"),
     (r"trace-model-pmu/", "old worktree path (now trace-model/scripts/pmu/)"),
     (r"27 ?窗", "the Linux checkpoint library has 26 windows (s01..s26)"),

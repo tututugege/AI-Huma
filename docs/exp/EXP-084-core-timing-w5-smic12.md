@@ -8,7 +8,7 @@
 
 ## 1. 背景与动机
 
-EXP-083（Wave 4）合入后，我们在 `compute-node`/`compute-node` 上完成了**全核 17/17 模块 1.5 GHz（`0.667 ns`）SMIC 12nm 真实 DC 摸底**（`smic12_1p5g_audit/`）。摸底显示：
+EXP-083（Wave 4）合入后，我们在 `compute-node` 上完成了**全核 17/17 模块 1.5 GHz（`0.667 ns`）SMIC 12nm 真实 DC 摸底**（`smic12_1p5g_audit/`）。摸底显示：
 1. 7 个模块已达标或准达标（`idu` / `prf` / `ftq_ibuf` / `dispatch` / `tlb_mmu` / `ptw_walk` / `l3_slice(MCP)`，WNS `0.00 ~ −0.09 ns`）。
 2. 4 个模块的顶路径均为低风险、0-cycle 纯 RTL 结构冗余（`count` 串行链、移位队列、单拍大扇出/串行查表），可直接零风险切掉：
    - **`dcache`**（WNS `−0.66 ns`, 47 级）：`u_wb/count_q → head_a → dcache_wb_find (head+j / j<count) → s2 → u_mshr`

@@ -40,4 +40,4 @@ Wave 7d 终版 Top 10 路径均匀分布于四个独立子域（均压平至 `1.
 - **`trace-model`**：`comb_graph.py --check` 0 违例、`run_gate.sh` **62/62**、`PF_ENABLE=0` **62/62**、`run_gate_c.sh` **68/68**；大程序 `dhrystone 84,064 (+0.16%)`、`coremark 253,819 (+1.41%)`、`memory-stress-small 229,594 (+3.47%)`。
 - **SPEC06 INT 386/386**（2 GHz, `PMU=1`, `--strict` 0 违例，`$CLUSTER_DATA_DIR/spec06_rv64gc/tm/res_w7d_dcache`）：`geomean_ipc` **`2.3388 → 2.3274 (−0.49%)`**（`Ret -0.1pp`, `BadSp -0.1pp`, `FE +0.1pp`, `BE +0.1pp`），全部代价集中于 7a 的 `hold_valid_q`（L1D miss fill +1 拍），其余 9 刀合计额外代价 `0.00%`。
 - **`rtl`**：`make cfg` 0 差、全仓 `lint.sh`（41 dirs + `lint_chip` + `lint_soc`）0 告警、`SOC_FM=1 SOC_SVA=1` `fm_gate.sh` **78/78 PASS（0 SVA，0 周期差）**、`soc_gate.sh`（w64, `--assert`）**8/8 PASS**。
-- **Linux 26 窗**（`compute-node/09/10`，8 线程静态 `core_tb`，`$CLUSTER_DATA_DIR/linux_ckpt_rv64gc/out_w7d_26w`）：**26/26 PASS（0 失败，132.60M Sv39 指令，0 FM 差，PT/UP 100% 逐拍全等）**。
+- **Linux 26 窗**（`compute-node`，8 线程静态 `core_tb`，`$CLUSTER_DATA_DIR/linux_ckpt_rv64gc/out_w7d_26w`）：**26/26 PASS（0 失败，132.60M Sv39 指令，0 FM 差，PT/UP 100% 逐拍全等）**。

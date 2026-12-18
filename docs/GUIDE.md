@@ -21,7 +21,7 @@ AI-Huma/            总仓库：全项目文档（本目录）、GEMINI.md、.ag
 | 接下来做什么 | [TODO.md](TODO.md) |
 | 某次提交做了什么、怎么验证 | [LOG.md](LOG.md) |
 | 做一次架构 / 性能探索 | [WORKFLOW.md](WORKFLOW.md) 第 4、5 节；先查 [EXPLORATION.md](EXPLORATION.md) 有没有人做过 |
-| 在集群上跑 SPEC、Linux、综合 | [SERVER.md](SERVER.md)；TMA 口径 [PMU.md](PMU.md) |
+| 在集群上跑 SPEC、Linux、综合 | 本地未跟踪的集群环境说明与 `local.env`；TMA 口径 [PMU.md](PMU.md) |
 | 构建 / 运行 trace-model、它的 gate、环境变量、核参数 | trace-model [README.md](../trace-model/README.md)（索引其余文档） |
 | 写或改 RTL、跑 RTL 门禁 | rtl [docs/README.md](../rtl/docs/README.md)、[scripts/README.md](../rtl/scripts/README.md)、模块文档 [modules/](../rtl/docs/modules/) |
 | 功能模型、SPEC 检查点、Linux 镜像 | function-model [README.md](../function-model/README.md) |
@@ -35,7 +35,6 @@ AI-Huma/            总仓库：全项目文档（本目录）、GEMINI.md、.ag
 | [LOG.md](LOG.md) | 每个 commit 一行 | 每次提交 |
 | [EXPLORATION.md](EXPLORATION.md) | 每次探索的索引；`EXP-068` 起正文在 [exp/](exp/README.md)，更早的在 `archive/` | 每次探索 |
 | [MAIN_RECORDS.md](MAIN_RECORDS.md) | 每次合入 main 一行 + "变化"一节；**当前数字的权威来源** | 每次合入 main |
-| [SERVER.md](SERVER.md) | 开发机、`cluster-login`、`eda` 集群、NFS 路径、批跑与综合流程 | 环境或流程变化时 |
 | [PMU.md](PMU.md) | PMU 事件、TMA 口径 | PMU 变化时 |
 | [agent_flow/](agent_flow/README.md) | 多 Agent 协作图、`Reviewer`（Codex）宪章与 JSON Schema | 协作或评审规则变化时 |
 | [READY_TO_MERGE.md](READY_TO_MERGE.md) | `Ready-to-Merge` 待 `Owner` 批复候选队列 | 改周期/架构项过 G3 时 |

@@ -51,4 +51,4 @@
 - **三仓正确性与对齐门禁**：
   - `trace-model`：`comb_graph.py --check` 0 违例（22 模块 43 相位）；`run_gate.sh` **62/62 PASS**、`PF_ENABLE=0` **62/62 PASS**、`run_gate_c.sh` **68/68 PASS**；
   - `rtl`：`make cfg` 172 常量 0 差；全仓 `lint.sh`（41 目录 + `lint_chip` + `lint_soc`）0 警告/0 错误；`fp_synth_check.sh` **2,349,995 向量 0 差**；`SOC_FM=1 SOC_SVA=1` `fm_gate.sh` **78/78 PASS（0 FM 差、0 SVA、0 周期差）**；
-  - `compute-node`/`compute-node` 集群 8 线程静态 `core_tb` **Linux 26 窗对齐**：**26/26 PASS、0 FAIL、132,600,054 指令 0 FM 差、PT/UP 100% 逐拍全等**。
+  - `compute-node` 集群 8 线程静态 `core_tb` **Linux 26 窗对齐**：**26/26 PASS、0 FAIL、132,600,054 指令 0 FM 差、PT/UP 100% 逐拍全等**。

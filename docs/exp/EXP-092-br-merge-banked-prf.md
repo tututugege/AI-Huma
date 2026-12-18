@@ -91,4 +91,4 @@ Step 2B 初版在 SMIC 12nm 真实 DC 下面积直降 **−35.18%**，但关键�
 
 - **`trace-model`**（零环境变量）：`comb_graph.py --check` 0 违例（22 模块 43 相位、0 隐患）、`run_gate.sh` **62/62**、关预取 `PF_ENABLE=0` **62/62**、`run_gate_c.sh` **68/68**、`linux_j.bin` 完整启动至 `rv64 login:`（0 oops/panic）。
 - **`rtl`**：`make cfg` 175 常量 0 差、全仓 `lint.sh`（41 目录 + `lint_chip` + `lint_soc`）0 告警、`tests/prf_bank_arb` **200,000 × 2（sim + `-DSYNTHESIS`）PASS 0 差**、`tests/isu_iq_select` **200,000 × 5 PASS**、`tests/wb_gate` **30,000 拍 PASS**、`SOC_FM=1 SOC_SVA=1 SOC_ASSERT=1 SOC_XINIT_UNIQUE=1` `fm_gate.sh` **78/78 PASS**（0 FM/SVA 错，含全程序 `int_rd_wbbyp == |int_wb_hits` 与 `$onehot0(fp_last_int_v)` 断言，**0 周期差**）、`soc_gate.sh`（w64+w128）**10/10 PASS**。
-- **集群长测**：`compute-node/06/07` 8 线程静态 `core_tb`（`SOC_FM=1 SOC_SVA=1 SOC_ASSERT=1`）**Linux 26/26 窗（`132,600,053` 条 Sv39 指令）PT/UP 100% 逐拍全等、0 FAIL、0 SVA 错**；`compute-node` **SPEC06 INT 386/386** 全通且 TMA `--strict` 0 违例。
+- **集群长测**：`compute-node` 8 线程静态 `core_tb`（`SOC_FM=1 SOC_SVA=1 SOC_ASSERT=1`）**Linux 26/26 窗（`132,600,053` 条 Sv39 指令）PT/UP 100% 逐拍全等、0 FAIL、0 SVA 错**；`compute-node` **SPEC06 INT 386/386** 全通且 TMA `--strict` 0 违例。
