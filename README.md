@@ -20,8 +20,8 @@ AI-Huma 核心为 **8 宽超标量乱序处理器**，支持 `RV64GC`（含 `Zba
 - **访存与三级 Cache 层次（全 1RW + 双时钟域解耦）**：
   - **LSU**：64 项 `ldmeta` + 24 项物理 `ReplayQueue` + 64 项侧挂 `RawQueue` + 64 项 STQ，512 项 Store Sets 依赖预测 + Post-DTLB 32-bit PA 违例检查，支持 L1 推测唤醒与 STLF 前递。
   - **MMU**：64 项 L1 DTLB + 统一 L2 TLB（1024 项 4 路 1RW + 8 项大页 CAM）+ 16 项 Sv39 PWC，PTW 查 L1D 缺失后直连 L2。
-  - **64 KiB 4 路 VIPT L1D（3 拍 Load-to-Use，40 宏）**：Load 拿 `VA[13:3]` 与 DTLB 并行索引，采用 8 颗 VMC `sm12_hsrf_256x80_wm` 20-bit 全 PPN Tag 宏 + 空闲副本 3 拍纯 FF 3-Color 别名闭合（不动 Linux/L2）+ 8 项 Load 优先 SWB + 16 项 MSHR + 8 项 WB + 硬件 Berti 预取器。
-  - **私有 L2（1 MiB，68 宏）**：4-bank × 8-way 1RW（`bank_id_i` 同构实例，2-cycle Data MCP，BOP + Bingo 空间预取〔入口驱逐打拍去 CAM 优先编码〕）。
+  - **64 KiB 4 路 VIPT L1D（3 拍 Load-to-Use，40 宏）**：Load 拿 `VA[13:3]` 与 DTLB 并行索引，采用 8 颗 VMC `sm12_hsrf_256x80_wm` 20-bit 全 PPN Tag 宏 + 空闲副本 3 拍纯 FF 3-Color 别名闭合（不动 Linux/L2）+ 8 项 Load 优先 SWB + 16 项 MSHR + 8 项 WB + **Timely-Berti 统一预取器**（零除法器 3 级 `UniTab[32]` Timely-Stride L1 Near / L2 Far + Berti + `LATEFIX` 共享 `berti_hist` 延迟量测，L2 Far 与 Berti `st==2` 经纯 FF `ext_pf` 旁路直发 L2）。
+  - **私有 L2（1 MiB，68 宏）**：4-bank × 8-way 1RW（`bank_id_i` 同构实例，2-cycle Data MCP，`ext_pf_q[16]` > BOP > Bingo 空间预取〔入口驱逐打拍去 CAM 优先编码〕，`L2_PF_MAX_INF=4` / `L2_PF_RES=1`）。
   - **异步 CDC + 共享 L3（`l3_subsys`，16 MiB，132 宏）**：`core_tile` 与 `l3_subsys` 通过 256-bit 5 通道 Gray-code 异步 FIFO 桥接；L3 为 4×同构 `l3_slice`（4 MiB/slice，16-way 1RW SRRIP NINE，4 象限 Data 读回流水 + `MASK_W=1` + `.LS` 轻睡眠 + `HotTagSkip` + 32 项两级 Step B Stream 预取）。
 - **全片 SoC（`chip_top`）**：双层 Full-AXI4 互联（256-bit 缓存主干 / 64-bit 外设与片外 DDR 口，可选 128-bit DDR），集成 BootROM、64 KiB 片上 SRAM（8 宏）、CLINT、PLIC、UART16550、CRG 与 SysCtrl，支持从复位经 OpenSBI 启动完整 Linux。
 
