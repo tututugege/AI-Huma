@@ -107,6 +107,23 @@
 
 ## 变化
 
+### 2026-12-19 `main` 干净基线：SPEC06 INT / SPEC17-Rate / SPEC06-FP 三套全量（`trace-model` `bc97e12`，含 `EXP-104` + `EXP-105`）
+
+用当前 `main` 重新编译的静态二进制（`bc97e12`）对三套评测集全量重跑，`PMU=1`、DDR4-3200、2 GHz 模型，共 `1017` 点，`0` 失败。
+
+| 评测集 | 点数 | Geomean IPC | 得分 |
+|---|---:|---:|---|
+| SPEC06 INT（12 个程序） | 386 | `2.4837` | **`15.962 分/GHz`**（2 GHz 总分 `31.92`），与 `EXP-104/105` 合入时逐位一致 |
+| SPEC06 FP（17 个程序，`jobs95`） | 337 | `1.9496` | **`10.724 分/GHz`**（2 GHz 总分 `21.45`） |
+| SPEC17-Rate INT（10 个，其中 `525.x264_r` 为 train 输入不计比值） | 124 | `2.422` | 每 GHz SPECrate 比值 `1.746` |
+| SPEC17-Rate FP（13 个） | 170 | `1.871` | 每 GHz SPECrate 比值 `1.400` |
+
+- SPEC06 INT：最高 `462.libquantum 23.836`、`464.h264ref 21.187`；最低 `473.astar 11.081`、`401.bzip2 10.321`。
+- SPEC06 FP：最高 `447.dealII 19.928`、`450.soplex 19.744`、`433.milc 17.308`；最低 `454.calculix 2.568`、`435.gromacs 6.259`、`434.zeusmp 7.280`。`436.cactusADM` 的 95% 覆盖集只有 2 个点（权重集中）。
+- SPEC17：最高 `548.exchange2_r` 比值 `3.919`、`549.fotonik3d_r 4.028`、`503.bwaves_r 3.898`；最低 `538.imagick_r 0.828`、`521.wrf_r 0.897`。
+- SPEC06 FP 与 SPEC17 是首次在 `main` 上出正式基线，后续后端窗口、预取等改动都以这一行为对照。
+
+
 ### 2026-12-16 三波时序与面积合批合入本地 `main`：`EXP-095`（Wave 1A `RTM-006`）+ `EXP-096`（Wave 1B `RTM-005`）+ `EXP-097`（ISU 并行选择 `RTM-004`）（`trace-model` `a7ee730`、`rtl` `19498a2`）
 
 - **配置与微架构变化**：经 Owner 明确批准按 `RTM-006 → RTM-005 → RTM-004` 串行合入本地 `main`（`function-model` `6d020c7` 零改动，严禁自动 `git push`），零遗留实验开关；`make cfg` 同步生成 `ttg_cfg_pkg.sv`（148 常量，0 差），并同步更新矢量架构图 [ai-huma-uarch.svg](assets/ai-huma-uarch.svg)、`README.md` 与 [PMU.md](PMU.md) §7：
