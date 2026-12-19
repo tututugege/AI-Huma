@@ -18,6 +18,42 @@
 - **SPEC06 INT 386：几何平均 IPC `2.4837→2.4601`（`-0.95%`），`15.962→15.810 分/GHz`**。`429.mcf -4.02%`（最差单点 `-8.9%`），`473.astar -1.61%`，`471.omnetpp -1.53%`，`483.xalancbmk -1.09%`，其余 `-0.64%~+0.04%`。审计预估代价为 `0.10–0.15%`，实测约 7 倍，原因未经实测归因；怀疑主要是 W3a（DTLB miss 多等一拍）与 W13B（`dcache→ptw` 响应多寄存一拍），审计假设这两处是冷路径，但指针追逐类程序 TLB miss 很频繁。
 - 未做：整核 `core_tile` Top DC、Codex 对四合一集成的终审、IPC 回退的归因与挽回。
 
+## 整核 `core_tile` 顶层 DC 实测（2026-12-19，`rtl/wave3-1ghz` `a769b8a`）
+
+口径与上一版基线（`87ac156`）一致：16 核 `compile_ultra`，`0.667 ns`，`RVT+LVT`，`ULVT=0`，`TEST1=0/RME=0`，真实 SRAM，`EXT_MMIO_EN=1`，260 颗宏、64 个 L2 数据 MCP，总耗时 `14.8` 小时。
+
+| 指标 | 上一版 `87ac156` | Wave 3 `a769b8a` | 变化 |
+|---|---:|---:|---:|
+| WNS | `-0.8073 ns` | **`-0.48 ns`** | 好 `~330 ps` |
+| 关键路径长度（CPL） | `1.41 ns`（约 693 MHz） | **`1.10 ns`**（约 900 MHz） | `-310 ps` |
+| 违例路径数 | — | `473,682` | — |
+| TNS | — | `-160,614 ns` | — |
+| 单元面积 | `3.804 mm²` | `3.870 mm²` | `+66k µm²`（AFTB 增加的宏等） |
+| SRAM 宏 | 250 | 260 | 符合预期 |
+| Max Trans / Max Cap 违规 | 1 / 1 | 2 / 1 | 略增 |
+
+**离 1.0 GHz 的差距**：在本约束口径下 1.0 GHz 等价于 WNS 好于 `-0.33 ns`（CPL `≤ 0.97 ns`），现在还差约 `150 ps`。
+
+**Top-100 路径分布**（`compile_ultra` 把所有路径压平到 `-0.4824 ~ -0.4795 ns`，Top-100 的最差与最好只差 `3 ps`，因此它不能反映各墙的真实排序，只能看哪些结构被留在最后）：
+
+| 条数 | 起点 → 终点 | 最差 slack | 级数 | 代表路径 |
+|---:|---|---:|---:|---|
+| 25 | `exu → exu` | `-0.4817` | 34 | `g_i2f/lz_q` → `u_slot/slot_q[..][src2_rdata]`（整数转浮点的前导零计数送进操作数槽） |
+| 13 | `exu → lsu` | `-0.4797` | 47 | `u_slot/slot_q[op]` → `lp_ldq_ent` 的 `wbp` |
+| 11 | `bpu → ftq_ibuf` | `-0.4822` | 42 | `r1_q[base]` → `ftq_ptr/empty_blk_q`（审计 W9a，未处理） |
+| 11 | `iss_rr → exu` | `-0.4815` | 36 | `uop_q[src1_preg]` → `u_slot/src2_rdata` |
+| 11 | `lsu → isu`（经 `l2`） | `-0.4814` | 38 | `l2/pl2b_q[cand]` → `isu` 的 `wait1_q` |
+| 9 | `bpu → bpu` | `-0.4824` | 25 | `u_loop/ovl_v_q` → `r_s3_q[lp_upd]`（最差一条） |
+| 7 | `dcache/u_pf` 内部 | `-0.4800` | 31 | `u_hist/srchq_head_q` → `h1_ok_q`（`Timely-Berti` 的 `berti_hist`，新暴露） |
+| 3 | `dispatch → isu` | `-0.4803` | 32 | `disbuf/bank_hi_q` → `isu wait1_q`（审计 W14） |
+| 1 | `l2_bop` 内部 | `-0.4814` | 37 | `score_q` → `best_q`（Wave 3 只验证了独立综合 `0.60 ns`，整核里被抢优化） |
+
+- **Wave 3 已打掉的墙**：`icache`（W1/W11/W12）、`l2_bank → bop/bingo`（W4）、`dcache` SWB / MSHR（W5/W13）、`dcache → ptw`、`ptw_walk`（W3b）、`mem_route` 不再出现在 Top-100。
+- **仍在或新暴露的**：`exu` 内部与 `iss_rr → exu`（审计 W6b 的 PRF 读口与 `i2f` 前导零计数，其中 `i2f` 是审计没单独列出的新结构）、`exu → lsu` 的 `wbp`、`bpu → ftq_ibuf`（W9a）、`bpu` 内部 `u_loop` 到 S3（`LoopPredHw`）、`dcache_pf` 的 `u_hist`、`lsu → isu` 经 `l2` 的唤醒链、`dispatch → isu`（W14）。这批就是 Wave 4 的范围。
+- 子模块约束文件 `*_char.tcl` 23/23 提取成功（第一遍因环境变量未设全部失败，已修复重跑）。`l2_cache_char.tcl` 含 3980 行 `set_map_only`，使用前必须去掉。
+
+归档在集群侧 `dc_baselines/wave3_core_tile/`（`qor.rpt`、`paths_top.json`、`core_tile.ddc`、`char/`），`MANIFEST.md` 已补记。该结果对应未合入 `main` 的分支；若为挽回 IPC 修改 W3a / W13B，这两处的时序数据需要重测。
+
 ## 后续
 
 1. 只跑 `mcf/astar/omnetpp/xalancbmk` 做归因（分别去掉 W3a、W13B、W16a、W10A/C），再做挽回：PTW 空闲时走快速通路；`dcache→ptw` 只延后 70 位数据、`valid/wakeup` 仍当拍转发。
