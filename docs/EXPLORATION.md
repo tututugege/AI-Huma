@@ -6,6 +6,7 @@
 
 | 编号 | 日期 | 题目 | 分支 | 状态 | 一句话结论 |
 |---|---|---|---|---|---|
+| [EXP-112](exp/EXP-112-bpu-s3-upgrade-g0.md) | 2026-12-19 | BPU S3（`CompactSc` + `BackTAGE`）升级消融（5 档 × 386） | 临时 G0 实验（已清理） | **G0 完成（仅 `s3_nodrop` 有效）** | 全量 386/386 消融：仅解除 SC/BackTAGE 1RW 写丢弃即获 **`+0.27%`**（0 宏，`sjeng +0.94%`/`gobmk +0.71%`/`bzip2 +0.57%`/`astar +0.30%`）；6b SC+LHT256 (`+0.25%`)、per-slot Bias (`+0.23%`)、BackTAGE 6 表 (`+0.17%`) 均因 S3 晚修补气泡/冷启动稀释反不如纯 `s3_nodrop` |
 | [EXP-111](exp/EXP-111-ren-ckpt-ideal.md) | 2026-12-19 | `ren_ckpt` 无限检查点（0 拍瞬间恢复）上限实测 | 临时 G0 实验（已清理） | **负向否决（未合入）** | 全量 386/386 实测：0 拍瞬间恢复（无限检查点理论上限）相对现行 4 项稀疏检查点仅 **`+0.03%`**；95.4% 误预测 `walk_rem ≤ 40`、91.0% Walk 周期被前端 5 拍重填完全隐藏，无需优化 `ren_ckpt` |
 | [EXP-110](exp/EXP-110-bpu-refetch-s0.md) | 2026-12-19 | BPU `in.refetch` 拍直发 Block 0 S0（9c→8c） | 临时 G0 实验（已清理） | **负向否决（未合入）** | 全量 386/386 实测：避开 `u_rf_rec→u_sc/u_bt/u_ah_ex_tage` SRAM→SRAM 墙的零风险版 `rf_s0_safe` 因 Block 0 丢失 TAGE/SC 精度净跌 **`-0.60%`**（`astar -1.22%`、`gobmk -0.99%`、`sjeng -0.93%`）；全读版物理上撞死 SRAM→SRAM 时序墙，明确 NO-GO |
 | [EXP-109](exp/EXP-109-bpu-train-skip-ftq.md) | 2026-12-19 | BPU 饱和命中免训练 + FTQ 原地 `train_ptr` 位图排空（G0 8 档 × 386） | 临时 G0 实验（已清理） | **G0 定案（待随 Wave 4 落 RTL）** | 8 档全量 386 对比定案 **`ftq_tp8`（FTQ 原地 `need_train_mask[16]` + `train_ptr` 滞后 8 块非阻塞排空 + 严格免训练）**：**IPC `+0.16%`**（9/12 正）、BPU 1RW 写次数 **`-31.1%`**、整删 `ftq_meta.sv` + `ftq_pc` 提交读口 `8→1` + 省 `u_brq[16]` + 跨界线 **>1,100→~140 根**，净省 **`~19k–26k µm²`**（同时实测淘汰 BRU 直推 `-0.45%`、BOB64 `-0.49%`、FTQ 单槽 `-3.07%`） |
