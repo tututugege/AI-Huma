@@ -168,16 +168,16 @@
 
 | 角色 | 载体 | 职责边界 |
 |---|---|---|
-| **`Owner`** | 人类负责人 | 决定大方向与优先级、审批 `Ready-to-Merge` 队列、处理 2 轮熔断升级 |
-| **`Coordinator`** | AGY 主对话（保持轻上下文） | 拆解派活给 `Worker`、**统一调用 `Reviewer`**、管控 Plus 额度与串行合入、向 `Owner` 精简汇报；**不直接读大段 RTL 或长日志** |
-| **`Worker`** | 并行子代理（`explorer` / `rtl` / `merger`，Gemini 20x） | 在独立 `git worktree` 内干活（调研/建模/写 RTL/跑门禁/跑 Tier 2c&2b）；完成后只向 `Coordinator` 交 **5 行结单**（分支/路径、改了啥、门禁日志路径、DC 报告路径、3 个自查风险点） |
+| **`Master`** | 人类负责人 | 决定大方向与优先级、审批 `Ready-to-Merge` 队列、处理 2 轮熔断升级 |
+| **`Servant`** | AGY 主对话（保持轻上下文） | 拆解派活给 `Worker`、**统一调用 `Reviewer`**、管控 Plus 额度与串行合入、向 `Master` 精简汇报；**不直接读大段 RTL 或长日志** |
+| **`Worker`** | 并行子代理（`explorer` / `rtl` / `merger`，Gemini 20x） | 在独立 `git worktree` 内干活（调研/建模/写 RTL/跑门禁/跑 Tier 2c&2b）；完成后只向 `Servant` 交 **5 行结单**（分支/路径、改了啥、门禁日志路径、DC 报告路径、3 个自查风险点） |
 | **`Reviewer`** | Codex Plus 只读评审官（`call_codex_review.sh`） | 默认立场 `REJECT`，只读 `packet_builder.py` 直采打包的 `review_packet.md` 与关键 diff，输出严格 JSON Schema 裁决（[verdict_schema.json](agent_flow/verdict_schema.json)） |
 
 ### 9.1 放行闸门与双通道合入
 
 1. **G0（纯 `explorer` Worker，0 次 `Reviewer`）**：多 worktree 并行做 TMA/白盒分析 + 论文调研 + Oracle 理想上限；收益不够直接写负面 `EXP-xxx` 归档。
-2. **G2（`Reviewer` 铁关：准不准动 RTL）**：仅改微架构/周期时经过。`explorer` 跑完 `trace-model` 门禁 + SPEC06 386 后，由 `Coordinator` 打包送 `Reviewer` 审防作弊、1RW 合规与 ROI（单关最多 2 轮返工，超轮熔断升级 `Owner`）。纯 0-cycle RTL 优化跳过 G2。
-3. **G3（`Reviewer` 终审：`Fast-Track` vs `Ready-to-Merge`）**：`rtl` Worker 完成全部门禁、Linux 26 窗与 12nm PDK 真 DC（Tier 2c + Tier 2b `--pt-only`）后，由 `Coordinator` 打包送 `Reviewer` 终审：
-   - **`Fast-Track`（直通本地 `main`）**：当且仅当 `Reviewer` 签出 `verdict: "APPROVE"` **且** `fast_track_eligible: true`（满足 `trace-model`/`function-model` 0 改动、`fm_gate` 78/78 严格 0 周期差、Linux 26 窗 100% 全等、关键路径不退化且有明确纯增益、等价测试与文档 §7.3 全齐），由 `Coordinator` 派 `merger` Worker 串行 rebase 复验并合入本地 `main`（不自动 `git push`），向 `Owner` 发一行战报。
-   - **`Ready-to-Merge`（待批队列）**：任何改变周期/IPC、微架构行为或存在权衡的改动，经 `Reviewer` G3 `APPROVE` 后写入 [READY_TO_MERGE.md](READY_TO_MERGE.md)，待 `Owner` 拍板后再走第 6 节合入 `main`。
+2. **G2（`Reviewer` 铁关：准不准动 RTL）**：仅改微架构/周期时经过。`explorer` 跑完 `trace-model` 门禁 + SPEC06 386 后，由 `Servant` 打包送 `Reviewer` 审防作弊、1RW 合规与 ROI（单关最多 2 轮返工，超轮熔断升级 `Master`）。纯 0-cycle RTL 优化跳过 G2。
+3. **G3（`Reviewer` 终审：`Fast-Track` vs `Ready-to-Merge`）**：`rtl` Worker 完成全部门禁、Linux 26 窗与 12nm PDK 真 DC（Tier 2c + Tier 2b `--pt-only`）后，由 `Servant` 打包送 `Reviewer` 终审：
+   - **`Fast-Track`（直通本地 `main`）**：当且仅当 `Reviewer` 签出 `verdict: "APPROVE"` **且** `fast_track_eligible: true`（满足 `trace-model`/`function-model` 0 改动、`fm_gate` 78/78 严格 0 周期差、Linux 26 窗 100% 全等、关键路径不退化且有明确纯增益、等价测试与文档 §7.3 全齐），由 `Servant` 派 `merger` Worker 串行 rebase 复验并合入本地 `main`（不自动 `git push`），向 `Master` 发一行战报。
+   - **`Ready-to-Merge`（待批队列）**：任何改变周期/IPC、微架构行为或存在权衡的改动，经 `Reviewer` G3 `APPROVE` 后写入 [READY_TO_MERGE.md](READY_TO_MERGE.md)，待 `Master` 拍板后再走第 6 节合入 `main`。
 4. **集群防撞车纪律**：所有 `Worker` 提交计算集群仿真或综合任务前，**必须**通过本地集群节点锁脚本申请/释放节点锁（强制执行 `sim` vs `synth` 互斥、大综合独占与全集群 DC 并发上限）。

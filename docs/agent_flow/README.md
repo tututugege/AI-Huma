@@ -1,6 +1,6 @@
 # AI-Huma 多 Agent 协作与评审流程
 
-> 角色分工：**Owner**（负责人，定方向并审批 `Ready-to-Merge`）· **Coordinator**（AGY 主对话，保持轻上下文，只管派活、调用 `Reviewer` 与汇报）· **Worker**（Gemini 20x 并行子代理：`explorer` / `rtl` / `merger`，在独立 worktree 执行任务）· **Reviewer**（Codex Plus 只读评审官，遵循 `APPROVE-with-nits` 宪章把守关键放行闸门）。
+> 角色分工：**Master**（负责人，定方向并审批 `Ready-to-Merge`）· **Servant**（AGY 主对话，保持轻上下文，只管派活、调用 `Reviewer` 与汇报）· **Worker**（Gemini 20x 并行子代理：`explorer` / `rtl` / `merger`，在独立 worktree 执行任务）· **Reviewer**（Codex Plus 只读评审官，遵循 `APPROVE-with-nits` 宪章把守关键放行闸门）。
 
 ## 1. 组件清单
 
@@ -8,7 +8,7 @@
 |---|---|
 | [REVIEW_POLICY.md](REVIEW_POLICY.md) | `Reviewer`（Codex）防御性审查宪章（关键路径红线、面积适度放宽、1RW 底线、`Fast-Track` 5 条硬准入） |
 | [verdict_schema.json](verdict_schema.json) | `codex exec --output-schema` 强制结构化 JSON 裁决契约 |
-| [../READY_TO_MERGE.md](../READY_TO_MERGE.md) | `Ready-to-Merge` 待批队列（所有改周期/微架构改动经 `Reviewer` G3 放行后入队待 `Owner` 批复） |
+| [../READY_TO_MERGE.md](../READY_TO_MERGE.md) | `Ready-to-Merge` 待批队列（所有改周期/微架构改动经 `Reviewer` G3 放行后入队待 `Master` 批复） |
 | 本地集群调度脚本（未入库） | 集群节点互斥锁（`sim` vs `synth` 互斥、大综合独占、全集群 DC 并发上限）与一键远程门禁调度，见 [scripts/agent_flow/README.md](../../scripts/agent_flow/README.md) |
 | `scripts/agent_flow/packet_builder.py` | 从 git diff（含完整内嵌 unified diff 与候选 SHA 核验）、DC QoR/`--extra-qor`/`paths_top.json`（含具体起终点）、SPEC06 与门禁日志直采客观证据生成自包含 `review_packet.md` |
 | `scripts/agent_flow/call_codex_review.sh` | 只读调用 `codex exec -s read-only`（通过 `CODEX_BIN` 或 `local.env` 解析路径），含串行锁、2 轮熔断与限额优雅挂起 |
@@ -23,43 +23,43 @@
 | **Tier 2b（全局拼装）** | `rtl/scripts/fast_ppa.sh --tier 2b --base-ddc ... --replace ... --pt-only` | **~3 min** | 通用 `.ddc` 换血拼装 + PrimeTime CCS 全局 STA，作为 `Reviewer` G3 关键路径放行依据 |
 | **Nightly 签核** | 全量 `dc-ultra`（带 `set_ungroup false` 子模块接缝） | 夜间后台 | 每日兜底全核签核，并刷新次日基线 `.ddc` 与 `*_char.tcl` |
 
-## 3. 协作架构图（Coordinator 中心化调度）
+## 3. 协作架构图（Servant 中心化调度）
 
 ```mermaid
 flowchart TD
-    O["Owner (负责人)：定方向 / 批复 Ready-to-Merge"]
-    CO["Coordinator (AGY 主对话)：轻上下文，只管派活、送审、汇报"]
+    M["Master (负责人)：定方向 / 批复 Ready-to-Merge"]
+    S["Servant (AGY 主对话)：轻上下文，只管派活、送审、汇报"]
     W["Worker ×N (Gemini 20x)：explorer / rtl / merger，独立 worktree 执行"]
     R{"Reviewer (Codex Plus 只读)：packet_builder 直采证据 -> JSON 裁决"}
     FT["Fast-Track：0-cycle 纯增益 -> 派 merger Worker 串行合入本地 main"]
     YM["Ready-to-Merge：改周期/微架构 -> 写入 READY_TO_MERGE.md"]
 
-    O <-->|"极简汇报 / 下达方向"| CO
-    CO -->|"1. 派活 / 转发 Blocker 返工"| W
-    W -->|"2. 干完交 5 行结单 (路径+指标)"| CO
-    CO -->|"3. 统一调 Reviewer 送审 (控额度/2轮熔断)"| R
-    R -->|"REVISE (打回整改)"| CO
+    M <-->|"极简汇报 / 下达方向"| S
+    S -->|"1. 派活 / 转发 Blocker 返工"| W
+    W -->|"2. 干完交 5 行结单 (路径+指标)"| S
+    S -->|"3. 统一调 Reviewer 送审 (控额度/2轮熔断)"| R
+    R -->|"REVISE (打回整改)"| S
     R -->|"APPROVE (Fast-Track)"| FT
     R -->|"APPROVE (Ready-to-Merge)"| YM
-    FT -. "一行战报" .-> O
-    YM -. "等你拍板" .-> O
+    FT -. "一行战报" .-> M
+    YM -. "等你拍板" .-> M
 ```
 
-> **核心纪律（为什么由 `Coordinator` 统一调用 `Reviewer`，而不让 `Worker` 自己调）**：
+> **核心纪律（为什么由 `Servant` 统一调用 `Reviewer`，而不让 `Worker` 自己调）**：
 > 1. **防遗忘与防失控**：`Worker` 干完调试上下文已较满，容易漏调 `Reviewer` 或反复送审耗尽 Plus 额度；
-> 2. **保持 `Coordinator` 轻上下文**：`Coordinator` 不直接读大段 RTL 或长日志；`Worker` 仅回 5 行结单（分支/worktree、改了啥、门禁日志路径、DC 报告路径、3 个自查风险点），由 `packet_builder.py` 直接从磁盘直采证据打包，`Coordinator` 只收 10 行 JSON 裁决；
-> 3. **额度与熔断统一管控**：`Coordinator` 控串行队列、单关最多 2 轮返工（超轮 `exit 76` 升级 `Owner`），必要时先派短命免费预审 `Worker` 扫低级错误再送 `Reviewer`。
+> 2. **保持 `Servant` 轻上下文**：`Servant` 不直接读大段 RTL 或长日志；`Worker` 仅回 5 行结单（分支/worktree、改了啥、门禁日志路径、DC 报告路径、3 个自查风险点），由 `packet_builder.py` 直接从磁盘直采证据打包，`Servant` 只收 10 行 JSON 裁决；
+> 3. **额度与熔断统一管控**：`Servant` 控串行队列、单关最多 2 轮返工（超轮 `exit 76` 升级 `Master`），必要时先派短命免费预审 `Worker` 扫低级错误再送 `Reviewer`。
 
 ## 4. 标准闸门流转（精简防重口径）
 
 1. **G0（纯 `explorer` Worker，0 次 `Reviewer` 消耗）**：多 worktree 跑 TMA + 论文调研 + Oracle 理想上限，收益不够直接写负面 `EXP-xxx` 归档。
-2. **G2（`Reviewer` 铁关：准不准动 RTL）**：`explorer` 完成硬件忠实 `trace-model` + **1 次** SPEC06 386（若 G1 已无开关实测可直接复用）+ 时序早筛 → `Coordinator` 跑 `packet_builder.py --gate G2` → `call_codex_review.sh --gate G2`。*(纯 0-cycle 或纯时序切拍优化跳过 G2 直进阶段 3。)*
+2. **G2（`Reviewer` 铁关：准不准动 RTL）**：`explorer` 完成硬件忠实 `trace-model` + **1 次** SPEC06 386（若 G1 已无开关实测可直接复用）+ 时序早筛 → `Servant` 跑 `packet_builder.py --gate G2` → `call_codex_review.sh --gate G2`。*(纯 0-cycle 或纯时序切拍优化跳过 G2 直进阶段 3。)*
 3. **G3（两段式防重放：`先代码/等价快审，后单侧重 DC`）**：
-   - **Stage 1（代码、等价与 3–5 分钟子模块局部 DC 快检）**：`rtl` Worker 在独立分支本地 commit，跑完 `doc_lint`、`lint`、改动子模块独立等价对拍+故障注入、`fm_gate 78/78` 与 **3–5 分钟改动子模块独立 DC**（证明新逻辑/目标墙达标）→ `Coordinator` 先调 **30 秒 Codex 代码/等价快审**，提前拦截角落 bug 或漏测，避免白跑 1–2 小时大模块 DC！
+   - **Stage 1（代码、等价与 3–5 分钟子模块局部 DC 快检）**：`rtl` Worker 在独立分支本地 commit，跑完 `doc_lint`、`lint`、改动子模块独立等价对拍+故障注入、`fm_gate 78/78` 与 **3–5 分钟改动子模块独立 DC**（证明新逻辑/目标墙达标）→ `Servant` 先调 **30 秒 Codex 代码/等价快审**，提前拦截角落 bug 或漏测，避免白跑 1–2 小时大模块 DC！
    - **Stage 2（复用基线、只跑单侧 `*_new` 大模块 DC）**：`main` 各大模块权威 Tier 2c DC 结果固定归档在 `$CLUSTER_DATA_DIR/dc_baselines/main_blocks/<block>/`（含 `MANIFEST.md`、`*_char.tcl`、`qor.rpt`、`paths_top.json`、`timing_summary.txt`）。**严禁 Worker 重复综合 `*_base`**——直接复用同约束归档基线、**仅跑 1 次 `*_new`**，再送 Codex G3 终审：
      - `verdict == APPROVE && fast_track_eligible == true` → 派 `merger` Worker 串行 rebase 复验，走 **`Fast-Track`** 合入本地 `main`（不自动 `git push`）；
-     - `verdict == APPROVE && fast_track_eligible == false` → 写入 [../READY_TO_MERGE.md](../READY_TO_MERGE.md) 等 `Owner` 批复；
-     - `verdict == REVISE` → `Coordinator` 将 `blockers` 转发原 `Worker` 整改，最多再审 1 轮（第 2 轮仍不过熔断升级 `Owner`）。
+     - `verdict == APPROVE && fast_track_eligible == false` → 写入 [../READY_TO_MERGE.md](../READY_TO_MERGE.md) 等 `Master` 批复；
+     - `verdict == REVISE` → `Servant` 将 `blockers` 转发原 `Worker` 整改，最多再审 1 轮（第 2 轮仍不过熔断升级 `Master`）。
    - **SPEC06 386 全量次数硬红线**：
      - 微架构增益改动：G2 跑 **1 次** + 合入 `main` 后按批次统一刷新 **1 次**；R2 仅修角落 bug 且 `ref_cycles 78/78` 零变化时 **0 次重跑 SPEC06**；
      - 纯 0-cycle 优化：**0 次 SPEC06**；

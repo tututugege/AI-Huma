@@ -11,19 +11,19 @@ AI-Huma 是一个乱序 RISC-V（`rv64gc` + `Sv39`）CPU 设计项目，由总�
 
 - **`main` 只放三仓对齐且已验证的内容**：`rtl` 架构行为逐条对齐 `function-model`，同配置下周期与 `trace-model` 逐程序完全相等。
 - **探索实验一律放分支或独立 worktree**：分支名 `exp/<名字>`（RTL 模块用 `rtl/<模块>`），并行实验用 `git worktree add ../<repo>-<名字>`。
-- **未经 `Owner` 明确要求，禁止向 `main` 合入/提交以及禁止 `git push`**（两项明确例外：① Worker **允许在独立实验分支（`exp/*`、`rtl/*`）的 worktree 内做本地 `git commit`**，以便 G3 门禁日志与候选 commit SHA 严格绑定、可复现审计；② 满足 [WORKFLOW.md](docs/WORKFLOW.md) §9 `Fast-Track` 全部 5 条硬准入并经 `Reviewer`（Codex）G3 签发 `APPROVE + fast_track_eligible=true` 的严格 0-cycle 纯增益改动，允许由 `merger` Worker 合入本地 `main`，但仍**严禁自动 `git push`**）。提交作者统一为 `tututugege <903306512@qq.com>`，每个 commit 只做一件事，附带实测验证结果（禁止写“应该没问题”）。
+- **未经 `Master` 明确要求，禁止向 `main` 合入/提交以及禁止 `git push`**（两项明确例外：① Worker **允许在独立实验分支（`exp/*`、`rtl/*`）的 worktree 内做本地 `git commit`**，以便 G3 门禁日志与候选 commit SHA 严格绑定、可复现审计；② 满足 [WORKFLOW.md](docs/WORKFLOW.md) §9 `Fast-Track` 全部 5 条硬准入并经 `Reviewer`（Codex）G3 签发 `APPROVE + fast_track_eligible=true` 的严格 0-cycle 纯增益改动，允许由 `merger` Worker 合入本地 `main`，但仍**严禁自动 `git push`**）。提交作者统一为 `tututugege <903306512@qq.com>`，每个 commit 只做一件事，附带实测验证结果（禁止写“应该没问题”）。
 - **`main` 仅维护 `rv64gc`**（`XLEN=64`、`FP=1`、`RVC=1`）；`rv32` 已归档在 `rv32-legacy` 分支，不要在 `main` 上新增 `rv32` 门禁。
 
 ## 2. 计算资源分工（本地开发机 / Mac vs 计算集群）
 
-- **本地 Linux 开发机（`dev-host`）**：**仅作轻载编辑、代码阅读、Coordinator 调度与 Codex 只读评审**；尽量避免在本地开发机上跑重编译或并行门禁（若临时在本机编译/跑短测，单 Worker 并发度严格限 `-j4` / `JOBS=4`）。
+- **本地 Linux 开发机（`dev-host`）**：**仅作轻载编辑、代码阅读、Servant 调度与 Codex 只读评审**；尽量避免在本地开发机上跑重编译或并行门禁（若临时在本机编译/跑短测，单 Worker 并发度严格限 `-j4` / `JOBS=4`）。
   - 跑任何 Verilator 命令前需确认使用 Verilator 5.052（若系统版本过旧，显式切换 `export PATH="$HOME/rv64spec/verilator_src/bin:$PATH"`）。
   - 给远程计算集群编译二进制时须使用 `-march=x86-64-v3 -mtune=generic` 并静态链接（`-static`），避免微架构指令集 / glibc 版本不兼容。
   - 给计算集群编译长跑 RTL/Linux 用的 `core_tb`（原 `soc_tb`，核+存储子系统测试台）时**必须默认开 8 线程**（`CORE_VOPT="--threads 8" CORE_COPT="-O2 -march=x86-64-v3 -mtune=generic"`，静态链接多线程需带 `-Wl,--whole-archive -lpthread -Wl,--no-whole-archive -latomic`），严禁编单线程版上集群跑 Linux 26 窗。`rtl` 双测试台分工：`tb/core/core_tb`（`soc_top`）专职微架构与三仓逐拍对齐，`tb/soc/soc_tb`（`chip_top`）专职流片向全片 SoC 与真实 AXI4/外设验证（详见 [docs/WORKFLOW.md](docs/WORKFLOW.md) §3.2）。
 - **独立计算集群（`remote-cluster`，多节点共享存储）**：**所有编译、重门禁（`fm_gate`、`run_gate`、`linux_segments_cmp.sh` / `linux_gate.sh`）、SPEC06（386 / 535 点）、多配置 DSE 与 Yosys / Synopsys DC 综合均优先上计算集群并行执行**；集群节点清单、PDK 路径与本地调度脚本见本地未跟踪的 `docs/SERVER.md` 与 `local.env`。
 - **Mac 开发机**：Homebrew 的 `verilator` 已是 5.052（不用切 `PATH`）；装有 Yosys（`/opt/homebrew/bin/yosys`）和 yosys-slang 插件（`rtl/scripts/synth_module.sh` 默认的 `SLANG` 路径）。PrimeTime、DC 和默认 **12nm PDK** 库（通过 `SMIC12_PDK_DIR` 配置）仅位于计算集群。
 - **集群防撞车与 OOM 红线**：严禁在跳板机（`jump-host`）跑重任务；**严禁在同一计算节点同时跑 Yosys/DC 综合与 Verilator 编译/仿真**（防止 OOM），每台节点综合最多 2 个并行，大模块（`lsu`、`bpu`、`front_top`、`back_top`、整芯片）一次只能跑 1 个，跑前先查负载并通过本地节点锁脚本申请与释放节点锁。
-- **多 Agent 协作与高速真 DC 口径（[docs/agent_flow/README.md](docs/agent_flow/README.md)）**：角色统一为 `Owner` / `Coordinator`（轻上下文统筹、统一调用 `Reviewer`） / `Worker`（`explorer`/`rtl`/`merger`，独立 worktree 干完交 5 行结单） / `Reviewer`（Codex Plus 只读评审，`scripts/agent_flow/call_codex_review.sh`）。日常精细时序走 **Tier 2c（4 核标准 `compile_ultra`，不加 `--fast`）+ Tier 2b `--pt-only`（~3 min）**，关键路径（WNS/CPL）严禁退化，非关键路径与面积适度放宽。
+- **多 Agent 协作与高速真 DC 口径（[docs/agent_flow/README.md](docs/agent_flow/README.md)）**：角色统一为 `Master` / `Servant`（轻上下文统筹、统一调用 `Reviewer`） / `Worker`（`explorer`/`rtl`/`merger`，独立 worktree 干完交 5 行结单） / `Reviewer`（Codex Plus 只读评审，`scripts/agent_flow/call_codex_review.sh`）。日常精细时序走 **Tier 2c（4 核标准 `compile_ultra`，不加 `--fast`）+ Tier 2b `--pt-only`（~3 min）**，关键路径（WNS/CPL）严禁退化，非关键路径与面积适度放宽。
 
 ## 3. 配置、开关与文档铁律
 

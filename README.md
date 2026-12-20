@@ -31,14 +31,14 @@ AI-Huma 的日常微架构探索、RTL 实现、时序攻坚与合入签核由 *
 
 ```mermaid
 flowchart LR
-    Owner["Owner<br/>定方向 / 终审拍板"] <--> Coord["Coordinator<br/>轻上下文统筹与调度"]
-    Coord --> Workers["Worker ×N (explorer / rtl / merger)<br/>独立 Worktree · 远程集群并行"]
+    Master["Master<br/>定方向 / 终审拍板"] <--> Servant["Servant<br/>轻上下文统筹与调度"]
+    Servant --> Workers["Worker ×N (explorer / rtl / merger)<br/>独立 Worktree · 远程集群并行"]
     Workers --> Pack["packet_builder.py<br/>直采 Diff / QoR / 原始日志"]
     Pack --> Rev["Reviewer (独立只读对抗评审)<br/>结构化 JSON 裁决"]
     Rev -->|"REVISE (≤2轮)"| Workers
     Rev -->|"APPROVE + 0-cycle 纯增益"| FT["Fast-Track<br/>串行复验合入本地 main"]
-    Rev -->|"APPROVE (含周期/架构改动)"| RTM["Ready-to-Merge<br/>呈报 Owner 签批合入"]
-    RTM --> Owner
+    Rev -->|"APPROVE (含周期/架构改动)"| RTM["Ready-to-Merge<br/>呈报 Master 签批合入"]
+    RTM --> Master
 ```
 
 四条核心工程护栏：
@@ -46,7 +46,7 @@ flowchart LR
 1. **G0 → G2 → G3 两段式防重闸门**：先在 3–5 分钟子模块 DC + 等价/故障注入 + `fm_gate` 上过代码快审，再严格复用已归档的主干模块基线、**仅单跑 `*_new`** 12nm PDK Tier 2c DC，消灭重复 `*_base` 浪费。
 2. **客观证据直采 + 独立只读对抗评审**：由 `packet_builder.py` 直接从磁盘抓取 `git diff`、`qor.rpt`、`paths_top.json` 与原始门禁日志送独立只读 `Reviewer`，硬守四条红线——单模块关键路径零回退、100% 真 1RW SRAM、独立黄金模型等价+故障注入、并发/4-State X 态安全。
 3. **Wave 合批签核 + 节点互斥调度**：多正交模块在独立 worktree 并行验墙，波次合批后统一跑 1 次 Linux 26 窗 / SPEC06 / 整核 Top DC；全部远程计算任务通过集群节点互斥锁统一调度（严禁同机混跑综合与仿真）。
-4. **分级合入红线（禁自动 `git push`）**：满足全部 5 条硬准入的严格 0-cycle 纯增益改动可走 `Fast-Track` 合入本地 `main`；任何改变周期/微架构的改动须进入 `Ready-to-Merge` 等 `Owner` 终审签批，且全程**严禁自动 `git push`**。
+4. **分级合入红线（禁自动 `git push`）**：满足全部 5 条硬准入的严格 0-cycle 纯增益改动可走 `Fast-Track` 合入本地 `main`；任何改变周期/微架构的改动须进入 `Ready-to-Merge` 等 `Master` 终审签批，且全程**严禁自动 `git push`**。
 
 ## 三个子仓库
 

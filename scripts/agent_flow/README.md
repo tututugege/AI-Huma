@@ -8,13 +8,13 @@
 |---|---|---|---|
 | **1. 节点锁与一键门禁** | 本地集群调度脚本（未入库） | `dev-host` → `remote-cluster` | 共享存储节点互斥锁（`sim` vs `synth` 互斥、大综合独占、全集群 DC 并发上限）及 `doc_lint`/`lint`/`fm_gate`/`linux26` 远程一键调度 |
 | **2. 真 DC/PT** | `rtl/scripts/fast_ppa.sh` | `compute-node` | Tier 2c（4 核标准 `compile_ultra` + `*_char.tcl`）与 Tier 2b `--pt-only`（~3 min `.ddc` 换血全局 STA）+ 白盒 `paths_top.json` |
-| **3. 证据打包** | `packet_builder.py` | `dev-host` (Coordinator) | 直采三仓候选 SHA、工作树洁净度、内嵌 unified `git diff`、DC QoR/`--extra-qor`/`paths_top.json`（含 Top 起终点）与门禁日志，生成自包含 `review_packet.md` |
-| **4. 终审放行** | `call_codex_review.sh` | `dev-host` (Coordinator) | 串行调用只读 Codex Reviewer（`G2` / `G3`，从 `local.env` 或 `PATH` 解析 `CODEX_BIN`），强制 JSON Schema 裁决，含 2 轮熔断（`exit 76`）与限额暂停（`exit 75`） |
+| **3. 证据打包** | `packet_builder.py` | `dev-host` (Servant) | 直采三仓候选 SHA、工作树洁净度、内嵌 unified `git diff`、DC QoR/`--extra-qor`/`paths_top.json`（含 Top 起终点）与门禁日志，生成自包含 `review_packet.md` |
+| **4. 终审放行** | `call_codex_review.sh` | `dev-host` (Servant) | 串行调用只读 Codex Reviewer（`G2` / `G3`，从 `local.env` 或 `PATH` 解析 `CODEX_BIN`），强制 JSON Schema 裁决，含 2 轮熔断（`exit 76`）与限额暂停（`exit 75`） |
 
 ## 2. 常用一键命令
 
 ```bash
-# Coordinator 打包自包含呈批件并送 Codex G3
+# Servant 打包自包含呈批件并送 Codex G3
 python3 scripts/agent_flow/packet_builder.py \
   --gate G3 --title "<title>" \
   --rtl-dir "$PWD/rtl-<mod>" \
