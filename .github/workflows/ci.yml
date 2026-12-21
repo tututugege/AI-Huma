@@ -1,0 +1,28 @@
+name: Superproject Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  doc-and-csr-lint:
+    name: Doc Lint & Three-Repo CSR Consistency
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout superproject and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run documentation lint
+        run: python3 scripts/doc_lint.py
+
+      - name: Check FM / TM / RTL CSR consistency
+        run: python3 rtl/scripts/check_csr_consistency.py

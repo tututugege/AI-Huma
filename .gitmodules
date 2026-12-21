@@ -1,9 +1,9 @@
 [submodule "function-model"]
 	path = function-model
-	url = git@github.com:tututugege/AI-Huma-func.git
+	url = https://github.com/tututugege/AI-Huma-func.git
 [submodule "trace-model"]
 	path = trace-model
-	url = git@github.com:tututugege/AI-Huma-trace.git
+	url = https://github.com/tututugege/AI-Huma-trace.git
 [submodule "rtl"]
 	path = rtl
-	url = git@github.com:tututugege/AI-Huma-rtl.git
+	url = https://github.com/tututugege/AI-Huma-rtl.git
