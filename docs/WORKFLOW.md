@@ -80,7 +80,7 @@
 3. **rtl 跟模型默认值走**：`make cfg` 生成的 `ttg_cfg_pkg.sv` 与实验时的配置包逐字节相同；`regen_refs.sh` 重生成 `ref_cycles.txt`。
 4. **在提交后的代码上跑第 8.1 节的检查**，不拿实验时的结果代替。
 5. **采纳就删旧开关**：分支里引入的每个开关，另一个取值没人用就写死、删分支、删文档说明（模型和 RTL 同步）。确实要留两种取值的，各自要有回归并在文档里写明谁在测。
-6. **记录和文档**：`MAIN_RECORDS.md`、`LOG.md`、`EXPLORATION.md` 状态、`TODO.md`（做完的删掉）；改了模型时序并跑完 SPEC06 386 点时，同步跑 `trace-model/scripts/pmu/spec_tma_weighted.py` 刷新 `docs/PMU.md` 第 7 节（0 额外仿真时间，约 2 秒）；同一个提交里更新受影响的 README、`GEMINI.md`、skills、模块文档、`ENV_VARS.md` 里过时的说法，跑 `python3 scripts/doc_lint.py`。
+6. **记录和文档**：`MAIN_RECORDS.md`、`LOG.md`、`EXPLORATION.md` 状态、`TODO.md`（做完的删掉）；改了模型时序并跑完 SPEC06 386 点时，同步跑 `trace-model/scripts/pmu/spec_tma_weighted.py` 刷新 `docs/PMU.md` 第 7 节（0 额外仿真时间，约 2 秒）并更新根目录 `README.md` 的 `## 性能基准（SPECint2006）` 跑分表；同一个提交里更新受影响的 `GEMINI.md`、skills、模块文档、`ENV_VARS.md` 里过时的说法，跑 `python3 scripts/doc_lint.py`。
 7. **合入**：各子仓库快进合入 `main`，总仓库更新子模块指针。
 
 文档每月全面审查一次（大改动后加一次）：过时的状态词、已删的开关和名字、失效的链接和命令、文档之间数字不一致、新功能没文档。结果每个仓库在 LOG 记一行。
@@ -138,7 +138,7 @@
 | 结构改动的等价检查 | 改写了组合逻辑结构 | 形式证明，或新旧并排随机对比（7.1 第 3 步） |
 | Linux 26 窗（`linux_segments_cmp.sh`） | 改了 RTL 或模型时序 | RTL 与模型 PT / UP 指纹全等、逐条检查 0 不一致；服务器上各窗并行 |
 | 真实 DC 关键路径验证（Tier 2c + Tier 2b `--pt-only`） | 改了 RTL 逻辑 | 日常改 RTL 走 `extract_char.tcl` + Tier 2c（4 核标准 `compile_ultra`，**不加 `-no_design_rule`**，`CHAR_TCL_MISSES=0`，同约束 Apples-to-Apples）+ Tier 2b `--pt-only` 换血全局 PT CCS STA（~3 分钟）；不拿 Tier 1（Yosys+PT）或 `dc-ultra-relax` 作精细关键路径放行依据；和 `docs/TIMING.md` / 基线 `.ddc` 对比 |
-| SPEC06 386 点（`PMU=1`） | 改了 trace-model 时序 | 合入前跑完，分数进 `MAIN_RECORDS.md`；顺手跑 `trace-model/scripts/pmu/spec_tma_weighted.py --strict` 刷新 `docs/PMU.md` 第 7 节（`doc_lint.py` 自动检查是否滞后） |
+| SPEC06 386 点（`PMU=1`） | 改了 trace-model 时序 | 合入前跑完，分数进 `MAIN_RECORDS.md` 与根目录 `README.md`（`## 性能基准（SPECint2006）`）；顺手跑 `trace-model/scripts/pmu/spec_tma_weighted.py --strict` 刷新 `docs/PMU.md` 第 7 节（`doc_lint.py` 自动检查是否滞后） |
 
 **关键路径硬红线与面积尺度**：
 - **只卡决定 Fmax 的关键路径（WNS / CPL）**：改动后目标模块及所属顶层的最差关键路径**严禁比基线变差**（既不能拉长原顶路径，也不能让新路径反超成为更差的新瓶颈）。只要不恶化关键路径、不影响整体 Fmax，非关键路径上合理的逻辑增加或局部 TNS 轻微波动不拦合入。
@@ -146,7 +146,7 @@
 
 ### 8.2 每晚（对当天 main 的最后一个提交）
 
-1. **DC 签核综合**：每个大模块一个任务（`front_top`、`back_top`、`isu`、`lsu`、`rob`、`exu`、`bpu`、`icache`、`mem_top` 等），分到 `eda` 节点并行，每个节点同时最多一个大综合；结果进 `docs/TIMING.md`，和前一晚比较。
+1. **DC 签核综合**：每个大模块一个任务（`front_top`、`back_top`、`core_tile`、`l2_cache`、`l3_subsys`、`dcache`、`isu`、`lsu`、`rob`、`exu`、`bpu`、`icache` 等），分到 `eda` 节点并行，每个节点同时最多一个大综合；结果进 `docs/TIMING.md`，和前一晚比较。
 2. **从复位启动的完整 Linux**：8 线程 `core_tb` 跑到 `rv64 login:`，逐条对功能模型 0 不一致。
 3. **RTL 跑 SPEC06 386 点**：检查点在 RTL 上跑（10M 预热 + 10M ROI，见 `rtl/docs/08-risk-register.md` V-1），每点周期与同一版本的 trace-model 对照，不一致的点列出来。
 4. **随机测试**：随机上电的 `fm_gate`、`riscv_tests_gate.sh`、`tools/fuzz/` 一批种子。

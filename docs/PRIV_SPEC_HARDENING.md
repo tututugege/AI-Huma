@@ -1,11 +1,11 @@
 # AI-Huma 特权架构合规修复与长效防复发实施方案
 
-> **文档用途**：供 Coordinator 拆解并派发多轮 Worker 执行。涵盖 19 项历史特权/CSR/异常/中断缺陷（`D01`～`D19`）的三仓同步修复规格，以及面向未来的 4 层长效防复发体系建设（外部权威裁决、官方 ACT 与对抗 Fuzzer、RTL SVA 与 `RVFI` 观测口、CSR 单源核验）。
+> **文档用途**：供 `Servant` 拆解并派发多轮 Worker 执行。涵盖 19 项历史特权/CSR/异常/中断缺陷（`D01`～`D19`）的三仓同步修复规格，以及面向未来的 4 层长效防复发体系建设（外部权威裁决、官方 ACT 与对抗 Fuzzer、RTL SVA 与 `RVFI` 观测口、CSR 单源核验）。
 >
 > **总原则**：
 > - **保留 `function-model`（`librefcpu`）作为高速基础设施底座**（TraceBridge、SimPoint/Checkpoint、定制外设与 difftest 钩子），不将其替换为魔改 Spike；
 > - **剥夺 `function-model` 独自定义规范的权力**，将原生 Spike（及后续官方 Sail）确立为不可绕过的规范仲裁者；
-> - **严格遵守 `GEMINI.md`、`docs/WORKFLOW.md` 与 `docs/agent_flow/README.md`**：所有开发在独立实验分支 / worktree 内进行，严禁直接修改 `main` 或自动 `git push`；涉及架构行为修正的改动**不走 Fast-Track**，须经 Codex `Reviewer` G3 放行并入队 `docs/READY_TO_MERGE.md` 等待 Owner 批复。
+> - **严格遵守 `GEMINI.md`、`docs/WORKFLOW.md` 与 `docs/agent_flow/README.md`**：所有开发在独立实验分支 / worktree 内进行，严禁直接修改 `main` 或自动 `git push`；涉及架构行为修正的改动**不走 Fast-Track**，须经 Codex `Reviewer` G3 放行并入队 `docs/READY_TO_MERGE.md` 等待 `Master` 批复。
 
 ---
 
@@ -64,7 +64,7 @@
 
 ## 三、分波次 Worker 派发计划
 
-按 **Wave 1 → Wave 2 → Wave 3 → Wave 4** 推进。每波由独立 Worker 在隔离 worktree 执行，交 5 行结单给 Coordinator，由 Coordinator 统一送 Codex `Reviewer`。
+按 **Wave 1 → Wave 2 → Wave 3 → Wave 4** 推进。每波由独立 Worker 在隔离 worktree 执行，交 5 行结单给 `Servant`，由 `Servant` 统一送 Codex `Reviewer`。
 
 ### Wave 1：规范基线实测 & 复现测试先行（1 个 `explorer` Worker）
 - **分支 / Worktree**：`exp/priv-spec-tests`（基于 `main`）
@@ -101,9 +101,9 @@
      - 集群一键门禁脚本：`doc_lint` + `lint`（含 `-DSYNTHESIS`）+ 8 线程 `fm_gate` + 3 机分片 `linux26`（确认 `ref_cycles` 与 `trace-model` 逐程序完全相等）；
      - Tier 2c DC（脏模块 `csr`、`rob`、`tlb_mmu`）+ Tier 2b `--pt-only` 全局 STA，确认关键路径 WNS / CPL **零退化**。
 - **交付与审批**：
-  - Worker 本地 commit 绑定候选 SHA，交 5 行结单给 Coordinator；
-  - Coordinator 跑 `packet_builder.py --gate G3` → `call_codex_review.sh --gate G3`；
-  - 获 `APPROVE` 后写入 `docs/READY_TO_MERGE.md` 等待 Owner 批复（**不走 Fast-Track**）。
+  - Worker 本地 commit 绑定候选 SHA，交 5 行结单给 `Servant`；
+  - `Servant` 跑 `packet_builder.py --gate G3` → `call_codex_review.sh --gate G3`；
+  - 获 `APPROVE` 后写入 `docs/READY_TO_MERGE.md` 等待 `Master` 批复（**不走 Fast-Track**）。
 
 ---
 
@@ -137,9 +137,9 @@
 
 ---
 
-## 四、给 Coordinator 的直接派单 Brief 模板
+## 四、给 `Servant` 的直接派单 Brief 模板
 
-> 隔壁 Coordinator 可直接复制以下 Brief 派给对应 Worker（记得按 `agent_flow` 纪律，Worker 只干活交 5 行结单，由 Coordinator 统一调 `Reviewer`）。
+> `Servant` 可直接复制以下 Brief 派给对应 Worker（记得按 `agent_flow` 纪律，Worker 只干活交 5 行结单，由 `Servant` 统一调 `Reviewer`）。
 
 ### Wave 1 Brief（`explorer` Worker）
 ```text
