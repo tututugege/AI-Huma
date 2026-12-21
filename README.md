@@ -50,6 +50,14 @@ AI-Huma 核心为 **8 宽超标量乱序处理器**，支持 `RV64GC`（含 `Zba
 
 完整历史基线与 Top-Down（TMA）画像见 [docs/MAIN_RECORDS.md](docs/MAIN_RECORDS.md) 与 [docs/PMU.md](docs/PMU.md) §7；每次向 `main` 合入含新 SPEC 评测的改动时同步刷新本表。
 
+### 内存与延迟评测口径（DRAMsim3 + 非核路径）
+
+- **仿真主频与总线**：`CONFIG_CPU_FREQ_MHZ = 2000 MHz`（`AXI_SUBSYSTEM_FREQ_DIV = 1`，AXI 端口 `32 B/beat`、`max_outstanding = 32`）
+- **DRAMsim3 配置（`DDR4_8Gb_x8_3200.ini`）**：`DDR4-3200`，`1` Channel × `64-bit`（`16 GiB/ch`，`BL = 8`，64 B/line，`4` Bank Groups × `4` Banks/Group，`x8` 颗粒，`rows = 65536` / `cols = 1024`）
+  - **核心时序**：`tCK = 0.63 ns`、`CL-tRCD-tRP-tRAS = 22-22-22-52`、`CWL = 16`、`tRFC = 560`、`tREFI = 12480`、`tFAW = 34`、`tWR = 24`、`tRTP = 12`、`tRRD_S/L = 4/8`、`tCCD_S/L = 4/8`、`tWTR_S/L = 4/12`
+  - **策略与队列**：`OPEN_PAGE`、`PER_BANK`（`cmd_queue_size = 8`、`trans_queue_size = 32`）、`RANK_LEVEL_STAGGERED`、`address_mapping = rochrababgco`
+- **额外固定非核路径延迟（叠加于 DRAMsim3 读返回，`SimDDR.cpp` / `config.h`）**：合计 **`32 ns`**（`@ 2 GHz` 等效 **`64` 核周期**）= `SoC 6 ns`（`CONFIG_DDR_SOC_LATENCY_NS`）+ `CDC 6 ns`（`CONFIG_DDR_CDC_LATENCY_NS`）+ `Controller 8 ns`（`CONFIG_DDR_CTL_LATENCY_NS`）+ `PHY 12 ns`（`CONFIG_DDR_PHY_LATENCY_NS`）；写请求为 posted（全部 64 B 行进入 DRAMsim3 后经 `CONFIG_AXI_KIT_SIM_DDR_WRITE_RESP_LATENCY = 1` 拍返回 `B` 响应）。
+
 ## 多 Agent 研发流水线（Agent Flow）
 
 AI-Huma 的日常微架构探索、RTL 实现、时序攻坚与合入签核由 **四角色多 Agent 闭环** 驱动（详见 [docs/agent_flow/README.md](docs/agent_flow/README.md) 与 [docs/agent_flow/REVIEW_POLICY.md](docs/agent_flow/REVIEW_POLICY.md)）：

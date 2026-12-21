@@ -10,6 +10,7 @@
 
 | 日期 | 仓库 / 分支 | commit | 做了什么 | 验证 | 结论 |
 |---|---|---|---|---|---|
+| 2026-12-21 | 总仓库 `main` | 本行所在提交 | **`README.md` 补充 SPECint2006 内存与延迟评测口径**：写入 `DDR4_8Gb_x8_3200.ini` DRAMsim3 完整配置与 `32 ns`（`@ 2 GHz` 等效 `64` 核周期）额外固定非核路径延迟（`SoC 6 + CDC 6 + CTL 8 + PHY 12 ns`） | `doc_lint.py` 0 错；逐项核对 `config.h` / `SimDDR.cpp` / NFS `.ini` 一致 | 已合入 `main` 并推送 |
 | 2026-12-21 | 总仓库 `main` | 本行所在提交 | **合入 [EXP-117](exp/EXP-117-wave5-1ghz-timing.md) Wave 5 + 4 仓文档里程碑清理 + `README.md` 双套件 SPECint2006 跑分表**：更新子模块指针（`FM 1d5df82` / `TM d30844d` / `RTL fd4e0f9`），固化“更新 SPEC 评测同步刷新 `README.md` 跑分表”规则至 `GEMINI.md`/`WORKFLOW.md`/`ai-huma-merge-main/SKILL.md`，刷新 `MAIN_RECORDS.md`、`PMU.md` §7、`EXPLORATION.md`、`TIMING.md`、`TODO.md` 与 `LOG.md` | `doc_lint.py` 0 错/0 超长、`check_csr_consistency 13/13`、合并态 `fm_gate 78/78`（47s, 0 差）与 `tm_cycles 78/78`（0 差） | 已合入 `main` 并推送 |
 | 2026-12-21 | `rtl` `main` | `fd4e0f9`（merge `1a01a23`） | **合入 Wave 5（`W5-A/B/C/D` + `F4/F6/F10/F14/F15/F16` + 4 项严格 Linux 修复）**（解决 `lsu.md` 冲突并保持 `Bundle A` 与 `verilator-speedup` 12 文件逐字节不变） | `make cfg` 0 差、`lint.sh` 0 告警、8T Clang ThinLTO `core_tb` `279s`、`fm_gate 78/78`（`47s`, 0 差）；同树 `1a01a23` 已过 `rv64uf/ud/ua 42/42`、`soc_gate 10/10`、严格 `linux26 26/26` | 已合入 `main` 并推送 |
 | 2026-12-21 | `rtl` `main` | `9043592` | **4 仓里程碑文档清理（`rtl` 37 份 `.md`，净减 295 行）**：清理过期 `mem_top`/`TICKS=16`/`Coordinator`/`Owner`，压缩 `lsu.md`（`451→192` 行），对齐 `prf` `4B×4R`、`common` `177` `localparam`、Bundle A、`dcache` 38 宏、Wave 3E 与 `scripts/README.md` | `doc_lint.py` 0 错/0 超长、`check_csr_consistency 13/13` | 已合入 `main` 并推送 |
