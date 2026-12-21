@@ -1,10 +1,10 @@
 # 时序计分板
 
-> **当前 `main` 状态摘要（2026-12-21，`EXP-117` Wave 5 + Bundle A + 4 仓文档清理已合入 `main` 并推送；`rtl @ fd4e0f9`）**：Wave 3/3E（[EXP-106](exp/EXP-106-wave3-1ghz-timing.md)，`core_tile` 16C DC `WNS −0.48 ns / CPL 1.10 ns / ~900 MHz / 260 宏`）、Wave 4/4E（[EXP-116](exp/EXP-116-wave4-4e-1ghz-prf-recf.md)）、Bundle A（`l2_cache +71 ps / −12.97k µm² / −7,148 FF`）及 **Wave 5（[EXP-117](exp/EXP-117-wave5-1ghz-timing.md)：`ftq_ibuf +20 ps / −15.5%`、`bpu +10 ps`、`front_top +20 ps`、`prf +60 ps / CPL −160 ps`、`dispatch +40 ps`、`isu TNS −6.0% / −4.68%`、`ren r2r +20 ps / TNS −7.2%`、`lsu u_cam断链 / −4.01% / −2,083 FF`、`dcache_pf +30 ps / TNS −10.3%`、`dcache TNS −9.2%`）** 均已合入 `main` 并推送，详见 [MAIN_RECORDS.md](MAIN_RECORDS.md) 最新行。基于 Wave 5 初版 `0fe16b1` 的 16C `core_tile` 顶层 DC 正在 `compute-node` 运行（出数后补录）。下方各节为历史里程碑快照（含已于 `e694fda` 退役拆分为 `core_tile` + `l3_subsys` 的旧 `mem_top` 记录）。
+> **当前 `main` 状态摘要（2026-12-21，`EXP-117` Wave 5 + Bundle A + 4 仓文档清理已合入 `main` 并推送；`rtl @ fd4e0f9`）**：Wave 3/3E（[EXP-106](exp/EXP-106-wave3-1ghz-timing.md)，`core_tile` 16C DC `WNS −0.48 ns / CPL 1.10 ns / ~900 MHz / 260 宏`）、Wave 4/4E（[EXP-116](exp/EXP-116-wave4-4e-1ghz-prf-recf.md)）、Bundle A（`l2_cache +71 ps / −12.97k µm² / −7,148 FF`）及 **Wave 5（[EXP-117](exp/EXP-117-wave5-1ghz-timing.md)：`ftq_ibuf +20 ps / −15.5%`、`bpu +10 ps`、`front_top +20 ps`、`prf +60 ps / CPL −160 ps`、`dispatch +40 ps`、`isu TNS −6.0% / −4.68%`、`ren r2r +20 ps / TNS −7.2%`、`lsu u_cam断链 / −4.01% / −2,083 FF`、`dcache_pf +30 ps / TNS −10.3%`、`dcache TNS −9.2%`）** 均已合入 `main` 并推送，详见 [MAIN_RECORDS.md](MAIN_RECORDS.md) 最新行。基于 Wave 5 初版 `0fe16b1` 的 16C `core_tile` 顶层 DC 正在计算集群运行（出数后补录）。下方各节为历史里程碑快照（含已于 `e694fda` 退役拆分为 `core_tile` + `l3_subsys` 的旧 `mem_top` 记录）。
 
-## EXP-085 ~ EXP-093 核心时序收敛 Wave 6–12、LSU 拆表、分 Bank PRF 与审计清理（12nm PDK 9T，历史快照）
+## EXP-085 ~ EXP-093 核心时序收敛 Wave 6–12、LSU 拆表、分 Bank PRF 与审计清理（12nm 商用工艺 9T，历史快照）
 
-权威工艺口径：**12nm PDK 9T（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，`RVT + LVT`，`SMIC12_ULVT=0`，Synopsys DC `W-2024.09-SP2` `dc-ultra-fast`，`0.667 ns (1.5 GHz)` 或 `0.50 ns` / `unc 0.03 ns` / `io 0.05 ns`，`real` SRAM，`DC_LINK_STATUS=1`）**。
+权威工艺口径：**12nm 商用工艺 9T（worst-case 低压低温角，`RVT + LVT`，`ULVT=0`，商用 DC `dc-ultra-fast`，`0.667 ns (1.5 GHz)` 或 `0.50 ns` / `unc 0.03 ns` / `io 0.05 ns`，`real` SRAM，`DC_LINK_STATUS=1`）**。
 
 | 轮次 | 模块 (`mode`) | 改前 (WNS / CPL / 面积) | **改后终值 (WNS / CPL / TNS / 面积)** | 关键变化说明 |
 | --- | --- | ---: | ---: | --- |
@@ -20,7 +20,7 @@
 
 ## EXP-084 核心时序收敛 Wave 5（`dcache` / `l2_bank` / `rob` / `ren` 0-cycle 优化）与全核 17/17 模块 1.5 GHz 审计
 
-权威工艺口径：**12nm PDK 9T（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，`RVT + LVT`，Synopsys DC `W-2024.09-SP2` `dc-ultra-fast`，`0.667 ns (1.5 GHz) / unc 0.03 ns / io 0.05 ns`）**，详见 [EXP-084](exp/EXP-084-core-timing-w5-12nm-PDK.md)。
+权威工艺口径：**12nm 商用工艺 9T（worst-case 低压低温角，`RVT + LVT`，商用 DC `dc-ultra-fast`，`0.667 ns (1.5 GHz) / unc 0.03 ns / io 0.05 ns`）**，详见 [EXP-084](exp/EXP-084-core-timing-w5-12nm-PDK.md)。
 
 | 模块 (`mode`) | 1.5 GHz 审计基线 (WNS / CPL / 级数 / TNS) | **EXP-084 Wave 5 终值 (WNS / CPL / 级数 / TNS / 面积)** | 关键变化说明 |
 | --- | ---: | ---: | --- |
@@ -33,7 +33,7 @@
 
 ## EXP-083 核心时序收敛 Wave 4（`l3_slice` 冲 1.46–1.53 GHz + `EXU` `clmul` 迁入 3 拍 MUL / RR 拍选数预译码 + `ttg_popcount` 扁平 CSA）
 
-权威工艺口径：**12nm PDK 9T（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，`RVT + LVT`，Synopsys DC `W-2024.09-SP2` `dc-ultra-fast`，`0.50 ns / unc 0.03 ns / io 0.05 ns`）**，详见 [EXP-083](exp/EXP-083-core-timing-w4-12nm-PDK.md)。
+权威工艺口径：**12nm 商用工艺 9T（worst-case 低压低温角，`RVT + LVT`，商用 DC `dc-ultra-fast`，`0.50 ns / unc 0.03 ns / io 0.05 ns`）**，详见 [EXP-083](exp/EXP-083-core-timing-w4-12nm-PDK.md)。
 
 | 模块 (`mode`) | EXP-081/082 DC 基线 | **EXP-083 真实 DC 终值** | 级数 | 关键变化说明 |
 | --- | ---: | ---: | ---: | --- |
@@ -42,7 +42,7 @@
 
 ## EXP-082 核心时序收敛 Wave 3（`l3_slice` Data 请求寄存 + `ISU` 并行 `select`/`cancel` 与 9b 快速唤醒 + `LSU` 五墙齐切）
 
-权威工艺口径：**12nm PDK 9T（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，`RVT + LVT`，Synopsys DC `W-2024.09-SP2` `dc-ultra-fast`，`0.50 ns / unc 0.03 ns / io 0.05 ns`）**，详见 [EXP-082](exp/EXP-082-core-timing-w3-12nm-PDK.md)。
+权威工艺口径：**12nm 商用工艺 9T（worst-case 低压低温角，`RVT + LVT`，商用 DC `dc-ultra-fast`，`0.50 ns / unc 0.03 ns / io 0.05 ns`）**，详见 [EXP-082](exp/EXP-082-core-timing-w3-12nm-PDK.md)。
 
 | 模块 (`mode`) | EXP-081 DC 基线 (Crit / WNS / 面积) | **EXP-082 真实 DC 终值 (Crit / WNS / TNS / 面积)** | 关键变化说明 |
 | --- | ---: | ---: | --- |
@@ -50,9 +50,9 @@
 | **`isu`** (`none`) | `0.88 ns` / `−0.43 ns` / `175.43k µm²` | **`0.73 ns`** (r2r `0.82 ns`) / **`−0.40 ns`** / `−9,855` / **`177.02k µm²`** | **WNS `+0.03 ns`（~1.19–1.22 GHz）**；并行 `select`/`cancel` + 9b `u_read_fw` 使 INT ALU IQ 链彻底退出前十，新顶路径移至 64 项 MEM IQ（`0.73 ns`）与 BR IQ（`0.82–0.83 ns`） |
 | **`lsu`** (`none`) | `0.91 ns` / `−0.54 ns` / `−16,322` / `271.0k µm²` | **`0.95 ns`** / **`−0.53 ns`** / **`−15,667` (−4.0%)** / **`268.88k µm²`** | **WNS `+0.01 ns`、TNS `−4.0%`、面积 `−2.1k µm²`**；切掉的 `lp_ptr`/`lp_unc`/`lp_mdp`/`lp_cam` 4 道墙全部退出前十，露出 `u_ldq→u_rp`/`lp_ldq_ent`/`u_ptr→u_drain`/`pl2b→u_ldq` 4 道 `0.95–0.96 ns` 新墙 |
 
-## EXP-081 核心时序收敛 Wave 2（12nm PDK 真实 DC：`EXU` / `ISU` / `LSU` 与 `l2_bank` / `l3_slice` 实宏摸底）
+## EXP-081 核心时序收敛 Wave 2（12nm 商用工艺 真实 DC：`EXU` / `ISU` / `LSU` 与 `l2_bank` / `l3_slice` 实宏摸底）
 
-权威工艺口径：**12nm PDK 9T（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，`RVT + LVT`，Synopsys DC `W-2024.09-SP2` `dc-ultra-fast`，`0.50 ns / unc 0.03 ns / io 0.05 ns`）**，详见 [EXP-081](exp/EXP-081-core-timing-w2-12nm-PDK.md)。
+权威工艺口径：**12nm 商用工艺 9T（worst-case 低压低温角，`RVT + LVT`，商用 DC `dc-ultra-fast`，`0.50 ns / unc 0.03 ns / io 0.05 ns`）**，详见 [EXP-081](exp/EXP-081-core-timing-w2-12nm-PDK.md)。
 
 | 模块 (`mode`) | EXP-080 DC 基线 (Crit / WNS / 面积) | **EXP-081 真实 DC (Crit / WNS / 面积)** | 级数 | 估算 Fmax / 关键变化说明 |
 | --- | ---: | ---: | ---: | --- |
@@ -62,11 +62,11 @@
 | **`l2_bank`** (**`real`**, 17 宏) | — | **`0.75 ns` / `−0.31 ns` / L+FF `43.0k` + 宏 `381.3k`** | `8` | **~1.33+ GHz**（未加 2-cycle MCP 即达 1.33+ GHz） |
 | **`l3_slice`** (**`real`**, 33 宏) | — | 宏 2-cycle MCP `1.31/2 = 0.655 ns`；单周期控制 `0.99 ns` (`−0.69 ns`) | `32` | 33 颗 SRAM 宏 2-cycle MCP 达 **1.53 GHz**；暴露单周期控制瓶颈 `s3_q[addr][10] → Data SRAM ADR`（~860 MHz，留待下轮加 1 拍请求寄存） |
 
-## EXP-080 后端 Wave 1a + 存储子系统 Wave 1c 时序收敛与 12nm PDK 真实 SRAM 宏库
+## EXP-080 后端 Wave 1a + 存储子系统 Wave 1c 时序收敛与 12nm 商用工艺 真实 SRAM 宏库
 
-全项目默认工艺为 **12nm PDK 9T（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，`RVT + LVT`，`0.50 ns / unc 0.03 ns / io 0.05 ns`）**，本轮首次接入 Synopsys VMC 生成的 **17 颗 12nm PDK SFe LVT 真实 SRAM/RF 宏**（`$SMIC12_SRAM_DB_DIR/`，全部 `PT_LINK_STATUS=1`，详见 [EXP-080](exp/EXP-080-be-mem-timing-w1-12nm-PDK-sram.md)）。
+全项目默认工艺为 **12nm 商用工艺 9T（worst-case 低压低温角，`RVT + LVT`，`0.50 ns / unc 0.03 ns / io 0.05 ns`）**，本轮首次接入 商业 SRAM 编译器生成的 **17 颗 12nm LVT 真实 1RW SRAM/RF 宏**（本地 SRAM 库目录，全部 `PT_LINK_STATUS=1`，详见 [EXP-080](exp/EXP-080-be-mem-timing-w1-12nm-PDK-sram.md)）。
 
-### 12nm PDK Tier 1 / Tier 2a 同工艺新旧对照
+### 12nm 商用工艺 Tier 1 / Tier 2a 同工艺新旧对照
 
 | 模块 (`mode`) | `main` 基线 WNS / 面积 | EXP-080 WNS / 面积 | 宏数 / Macro 面积 | 关键变化说明 |
 | --- | ---: | ---: | ---: | --- |
@@ -82,48 +82,48 @@
 | **`l2_bank`** (**`real`**, T1) | — | **`−1.75 ns`** / **`56,821 µm²`** (L+FF) | 17 宏 / `381,313 µm²` | 99s 完成；2-cycle MCP STA 确认 Data SRAM `Q` 非瓶颈，现卡 `ADR` 扇出 |
 | **`l3_slice`** (**`real`**, T1) | — | **`−1.62 ns`** / **`71,807 µm²`** (L+FF) | 33 宏 / `3,348,845 µm²` | 总面积 `3.421 mm²/slice`；2-cycle MCP STA 确认 Tag/Data `Q` 非瓶颈 |
 
-## EXP-079 PRF 读写端口 Phase 1 收敛（12nm PDK 9T Tier 1）
+## EXP-079 PRF 读写端口 Phase 1 收敛（12nm 商用工艺 9T Tier 1）
 
-自 `EXP-077` 起全项目默认工艺为 **12nm PDK 9T**（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，`RVT + LVT`，`0.50 ns / unc 0.03 ns / io 0.05 ns`，全部 `PT_LINK_STATUS=1`，详情见 [EXP-079](exp/EXP-079-prf-port-opt-p1.md) 与 [09-synthesis-report.md](../rtl/docs/09-synthesis-report.md) §27）。
+自 `EXP-077` 起全项目默认工艺为 **12nm 商用工艺 9T**（worst-case 低压低温角，`RVT + LVT`，`0.50 ns / unc 0.03 ns / io 0.05 ns`，全部 `PT_LINK_STATUS=1`，详情见 [EXP-079](exp/EXP-079-prf-port-opt-p1.md) 与 [09-synthesis-report.md](../rtl/docs/09-synthesis-report.md) §27）。
 
-### 12nm PDK Tier 1（Yosys 12nm-PDK LVT + PrimeTime CCS STA）同工艺新旧对照
+### 12nm 商用工艺 Tier 1（Yosys 12nm LVT + PrimeTime CCS STA）同工艺新旧对照
 
-报告目录：`$CLUSTER_DATA_DIR/fast_ppa_eval/{smic12_base_3b54312,smic12_prf_p1}/t1_<模块>/`（计算集群）。
+报告归档于计算集群 `$CLUSTER_DATA_DIR/fast_ppa_eval/`（`3b54312` 基线 vs `rtl/prf-p1` 候选）。
 
 | 模块 (`mode`) | 版本 | 逻辑级数 | Critical Path (`ns`) | WNS (`ns`) | TNS (`ns`) | Leaf Cells | FFs | 总面积 (`µm²`) | 关键变化说明 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| **`prf`** (`none`) | 基线 (`3b54312`) | 30 | 0.67 | `−0.25` | `−4,776.04` | 1,227,216 | 24,196 | 291,646.71 | 12nm PDK 9T 基线 |
+| **`prf`** (`none`) | 基线 (`3b54312`) | 30 | 0.67 | `−0.25` | `−4,776.04` | 1,227,216 | 24,196 | 291,646.71 | 12nm 商用工艺 9T 基线 |
 | **`prf`** (`none`) | **EXP-079 (`rtl/prf-p1`)** | **20 (−10)** | **0.66** | **`−0.24` (+0.01)** | **`−4,310.91` (−9.7%)** | **1,095,310 (−10.7%)** | **24,068 (−128)** | **261,266.55 (−30,380 / −10.42%)** | INT 读口 `27R→24R` + 写/旁路 `13W→11W` + FP `12R→11R`，面积直降 **10.42%** 且 WNS/TNS 双改善 |
-| **`isu`** (`none`) | 基线 (`3b54312`) | 38 | 1.38 | `−0.94` | `−16,411.92` | 731,034 | 31,377 | 184,043.98 | 12nm PDK 9T 基线 |
+| **`isu`** (`none`) | 基线 (`3b54312`) | 38 | 1.38 | `−0.94` | `−16,411.92` | 731,034 | 31,377 | 184,043.98 | 12nm 商用工艺 9T 基线 |
 | **`isu`** (`none`) | **EXP-079 (`rtl/prf-p1`)** | **32 (−6)** | 1.38 | `−0.96` (−0.02) | `−16,887.54` | 752,080 | 32,065 (+688) | 188,887.02 (+4,843 / +2.63%) | `STD` 口 `3→2` 后将 `IQ_STD` 由 `16→24` 扩容（+688 FF）吸收突发 store，面积 +2.63%、WNS 微降 `0.02 ns` |
-| **`exu`** (`none`) | 基线 (`3b54312`) | 71 | 2.12 | `−1.70` | `−4,558.98` | 341,003 | 7,652 | 82,959.76 | 12nm PDK 9T 基线 |
+| **`exu`** (`none`) | 基线 (`3b54312`) | 71 | 2.12 | `−1.70` | `−4,558.98` | 341,003 | 7,652 | 82,959.76 | 12nm 商用工艺 9T 基线 |
 | **`exu`** (`none`) | **EXP-079 (`rtl/prf-p1`)** | 72 | **1.99** | **`−1.57` (+0.13)** | **`−4,434.97` (−2.7%)** | **335,167** | **7,421 (−231)** | **81,721.51 (−1,238 / −1.49%)** | 删 `STD2` 槽/写口、`STD1` `HAS_AMO=0` 纯直通与 FP0/1 INT 写通道，WNS 改善 `+0.13 ns` |
 | **`back_top`** (`bb`) | 基线 (`3b54312`) | 90 | 2.27 | `−1.83` | `−216,105.31` | 4,762,952 | 181,715 | 1,170,077.84 | 整后端黑盒基线（Pins `17,561,702`） |
 | **`back_top`** (`bb`) | **EXP-079 (`rtl/prf-p1`)** | **39** | 2.30 | `−1.85` (−0.02) | **`−213,439.52` (−2,665.8)** | **4,626,238 (−2.87%)** | 181,951 | **1,138,019.41 (−32,058 / −2.74%)** | **整后端净省 `32,058.43 µm²`（−2.74%）**，Pin 数 `17.56M → 17.03M`（`−531,676`），总体 setup TNS 净改善（`2,665.8` ns） |
 
 > **时序波动说明（WORKFLOW §8.1）**：`isu` WNS `−0.94 → −0.96 ns`（`−0.02 ns`）来自 `IQ_STD` `16→24` 扩容与 `port_uop_allowed` 发射端口门槛门控；`back_top (bb)` WNS `−1.83 → −1.85 ns`（`−0.02 ns`）属 Tier 1 Yosys+PT 黑盒缓冲波动。因 `prf` WNS 改善 `+0.01 ns` / 逻辑级数 `−10`、`exu` WNS 改善 `+0.13 ns`、`back_top` TNS 净减 `2,665.8 ns` 且面积净降 `−2.74%`，接受该波动合入，后续由每晚 DC 签核与 Phase 2 继续跟踪收敛。
 
-## EXP-077 LSU Store Sets（512 项 + 4-bit 置信度）+ Post-DTLB 32 位 PA 检查（12nm PDK 9T 新默认工艺）
+## EXP-077 LSU Store Sets（512 项 + 4-bit 置信度）+ Post-DTLB 32 位 PA 检查（12nm 商用工艺 9T 新默认工艺）
 
-自本轮起默认工艺由 28nm PDK 切换为 **12nm PDK 9T**（2026 Q2 PDK，`ssg_v0p72_-40c_ccs`，标准 `RVT + LVT`，`0.50 ns` 时钟、`0.03 ns` 不确定度、`0.05 ns` I/O 延迟，全部 `PT_LINK_STATUS=1`，详情见 [EXP-077](exp/EXP-077-lsu-store-sets-pa-check.md)）。
+自本轮起默认工艺由 28nm 历史工艺 切换为 **12nm 商用工艺 9T**（worst-case 低压低温角，标准 `RVT + LVT`，`0.50 ns` 时钟、`0.03 ns` 不确定度、`0.05 ns` I/O 延迟，全部 `PT_LINK_STATUS=1`，详情见 [EXP-077](exp/EXP-077-lsu-store-sets-pa-check.md)）。
 
-### 12nm PDK Tier 1（Yosys 12nm-PDK LVT + PrimeTime CCS STA）同工艺新旧对照
+### 12nm 商用工艺 Tier 1（Yosys 12nm LVT + PrimeTime CCS STA）同工艺新旧对照
 
-报告目录：`$CLUSTER_DATA_DIR/fast_ppa_eval/smic12_{main_base,storeset}/t1_<模块>/`。
+报告归档于计算集群 `$CLUSTER_DATA_DIR/fast_ppa_eval/`（`0504e5d` 基线 vs `rtl/store-set` 候选）。
 
 | 模块 | 版本 | 逻辑级数 | Critical Path (`ns`) | WNS (`ns`) | TNS (`ns`) | FFs | 总面积 (`µm²`) | 关键变化说明 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| **`lsu`** | `main` 基线 (`0504e5d`) | 60 | 1.81 | −1.38 | −29,888 | 34,773 | 339,132 | 12nm PDK 9T `0.72V −40°C` 同工艺基线 |
+| **`lsu`** | `main` 基线 (`0504e5d`) | 60 | 1.81 | −1.38 | −29,888 | 34,773 | 339,132 | 12nm 商用工艺 9T 同工艺基线 |
 | **`lsu`** | **`rtl/store-set` (EXP-077)** | **59 (−1)** | **1.80** | **−1.36 (+0.02)** | −42,822 | 45,978 | **403,523 (+64.4k / +19.0%)** | **WNS 无退化反优 `+0.02 ns`**；旧 12b 组合违例检查改为 1 拍寄存 Post-DTLB 32b PA（`sta_chk_q`）缩短顶路径，净增 `+0.064 mm²` 换 SPEC06 386 点 `+3.22%` |
 | **`lp_mdp`** | `rtl/store-set`（独立） | 34 | 1.09 | −0.65 | −5,133 | 8,389 | 41,133 | 512 项 `ssit_ld` + `ssit_st` + 4-bit 置信度，完全退出 `lsu` 顶路径 |
-| **`dispatch`** | `main` 基线 (`0504e5d`) | 33 | 1.16 | −0.73 | −6,056 | 2,272 | 25,718 | 12nm PDK 同工艺基线 |
+| **`dispatch`** | `main` 基线 (`0504e5d`) | 33 | 1.16 | −0.73 | −6,056 | 2,272 | 25,718 | 12nm 商用工艺 同工艺基线 |
 | **`dispatch`** | **`rtl/store-set` (EXP-077)** | 35 | **1.14** | **−0.72 (+0.01)** | −6,173 | 2,296 | **26,165 (+448 / +1.7%)** | 仅增 store 侧 9-bit `dis2lsu_stq_mdp` 透传（+24 FF），零时序退化 |
 
-> **说明**：12nm PDK 9T `ssg_v0p72_-40c_ccs`（0.72V 低温反型角 + 9T 高密度库，未开 ULVT）在 Tier 1 下单级门延迟约 `~30 ps/级`（比旧 28nm PDK 12T `0.81V 125°C` 的 `~20 ps/级` 更紧），而总面积缩小 **3.1×**（`lsu` 28nm `1,250.8k` → 12nm `403.5k µm²`）；同口径 12nm PDK Synopsys DC（`dc-ultra-fast`, `RVT+LVT`）对照完成后将补入本节。
+> **说明**：12nm 商用工艺 9T（worst-case 低压低温角 + 高密度库，未开 ULVT）在 Tier 1 下单级门延迟约 `~30 ps/级`（比旧 28nm 历史工艺 12T worst-case 角 的 `~20 ps/级` 更紧），而总面积缩小 **3.1×**（`lsu` 28nm `1,250.8k` → 12nm `403.5k µm²`）；同口径 12nm 商用工艺 DC（`dc-ultra-fast`, `RVT+LVT`）对照完成后将补入本节。
 
 ## EXP-076 三级全真 6T 1RW Cache 层次 + L1D 8-bank 字交错 1RW + 8 项 SWB
 
-采用与 EXP-074/075 相同的 28nm PDK HPC+ 真实 1RW SRAM 宏、0.50 ns 时钟、0.03 ns 时钟不确定度、0.05 ns I/O 延迟口径（全片彻底消除 `ttg_sram_1r1w`，全部 `PT_LINK_STATUS=1`，详情见 [EXP-076](exp/EXP-076-l2-l3-hier-and-l1d-1rw.md) 与 [09-synthesis-report.md](../rtl/docs/09-synthesis-report.md) §25）。
+采用与 EXP-074/075 相同的 28nm 历史工艺 真实 1RW SRAM 宏、0.50 ns 时钟、0.03 ns 时钟不确定度、0.05 ns I/O 延迟口径（全片彻底消除 `ttg_sram_1r1w`，全部 `PT_LINK_STATUS=1`，详情见 [EXP-076](exp/EXP-076-l2-l3-hier-and-l1d-1rw.md) 与 [09-synthesis-report.md](../rtl/docs/09-synthesis-report.md) §25）。
 
 ### Tier 1（Yosys LVT + 真实 1RW SRAM + PrimeTime STA）结果
 
@@ -136,7 +136,7 @@
 
 ## EXP-075 前端 `fe_mega` 与存储子系统 `mem_top` v2 时序优化（历史归档，`mem_top` 已于 `e694fda` 退役）
 
-采用与 EXP-074 相同的 28nm PDK 真实 SRAM 宏、0.50 ns 时钟、0.03 ns 时钟不确定度、0.05 ns I/O 延迟口径（详情见 [EXP-075](exp/EXP-075-fe-mem-timing.md)）。
+采用与 EXP-074 相同的 28nm 历史工艺 真实 SRAM 宏、0.50 ns 时钟、0.03 ns 时钟不确定度、0.05 ns I/O 延迟口径（详情见 [EXP-075](exp/EXP-075-fe-mem-timing.md)）。
 
 ### Tier 1（Yosys LVT + 真实 SRAM + PrimeTime STA）对照
 
@@ -164,7 +164,7 @@
 
 ## EXP-074 单套前瞻 BPU 与 64 KiB ICache
 
-采用 28nm PDK 真实 SRAM、0.50 ns 时钟、0.03 ns 时钟不确定度、0.05 ns I/O 延迟。Tier 1 使用 Yosys 映射和 PrimeTime STA，DC 使用 compile_ultra。两套结果分别比较。负 slack 表示当前约束下有 setup 违例。
+采用 28nm 历史工艺 真实 SRAM、0.50 ns 时钟、0.03 ns 时钟不确定度、0.05 ns I/O 延迟。Tier 1 使用 Yosys 映射和 PrimeTime STA，DC 使用 compile_ultra。两套结果分别比较。负 slack 表示当前约束下有 setup 违例。
 
 ### DC 最大延迟路径
 

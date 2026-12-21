@@ -12,7 +12,7 @@ description: >-
 
 1. **先改模块文档** `rtl/docs/modules/<模块>.md`：改什么、为什么、对接口 / 结构 / 数据流 / 关键路径的影响。涉及模型行为的先用 `ai-huma-exp` 在 trace-model 量化。核参数只改 `trace-model/include/config.h`，RTL 侧 `make cfg` 重新生成。
 2. **改 RTL**，一个提交一件事。
-3. **验证与并行提速**（Linux 开发机上若系统版本过旧，先 `export PATH="$HOME/rv64spec/verilator_src/bin:$PATH"` 切至 Verilator 5.052）：
+3. **验证与并行提速**（Linux 开发机上若系统版本过旧，先按本地 `local.env` 将 Verilator 5.052 加入 `PATH`）：
    - **Lint 去重（不要串行重复跑）**：
      - 开发期只测改动模块目录：`bash scripts/lint.sh rtl/<改动模块目录>`。
      - 完整门禁用无参 `bash scripts/lint.sh`（默认按核数自适应 `min(nproc/2, 16)` 并发，**内部已并发跑 `lint_chip.sh` + `lint_soc.sh` + 全 41 目录，跑完禁止再手动重跑 `lint_chip`/`lint_soc`**）。

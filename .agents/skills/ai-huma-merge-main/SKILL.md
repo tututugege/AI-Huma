@@ -19,7 +19,7 @@ description: >-
 ## 并行加速与去重流水线（必遵，禁止无谓串行重跑）
 
 1. **Lint 绝不重复跑**：无参 `bash scripts/lint.sh`（默认按核数自适应 `min(nproc/2, 16)` 并发，可用 `LINT_JOBS=16` 显式指定）内部已经并发执行 `lint_chip.sh` + `lint_soc.sh` + 全 41 个模块目录。**跑过无参 `lint.sh` 后，严禁再手跑 `lint_chip.sh` / `lint_soc.sh`**；若后续还要跑 `soc_gate.sh`，**必带 `--skip-lint`** 跳过重复的 `lint_soc.sh`。
-2. **复用已验重任务**：`diff -rq` 确认待合入 `main` 代码与分支逐字节完全一致、且基于当前上游 `main` 已跑过 SPEC06 386 点 / Linux 26 窗 / 12nm PDK Tier 1 快速综合时，直接复用数据与已编译二进制，禁止机械重跑。
+2. **复用已验重任务**：`diff -rq` 确认待合入 `main` 代码与分支逐字节完全一致、且基于当前上游 `main` 已跑过 SPEC06 386 点 / Linux 26 窗 / 12nm 商用工艺 Tier 1 快速综合时，直接复用数据与已编译二进制，禁止机械重跑。
 3. **阶段一并发（`trace-model` 与 `rtl` 同时推进）**：
    - `trace-model` 侧：`make -j16` 后，同批后台并发跑默认 `write_baseline.sh`（脚本默认已自适应并发 `min(nproc/2, 16)`，等价验证默认 62 项，**不再串行重跑同口径 `run_gate.sh`**）、`PF_ENABLE=0` 门禁、`run_gate_c.sh`、`linux_check.sh` 与 `bash rtl/scripts/regen_refs.sh`（`tm_cycles.sh` 同已自适应并发）。
    - `rtl` 侧（与上面同时）：`make cfg` 对齐后，直接并发启动无参 `bash scripts/lint.sh` 与 `core_tb` 编译（`tb/core/build.sh` 与 `tb/soc/build.sh` 已自动将 `CORE_OUT`/`SOC_OUT` 规范为绝对路径；注意控制总核数避免 OOM）。

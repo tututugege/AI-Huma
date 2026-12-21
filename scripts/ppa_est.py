@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tier 0: Sub-second / few-second PPA estimator for AI-Huma.
 
-Reads 28nm PDK SRAM macro .lib files directly on eda nodes (never caches/exports
+Reads legacy 28nm SRAM macro .lib files directly on eda nodes (never caches/exports
 raw PDK data outside eda), derives array geometries from RTL configuration
 packages (or fast yosys-slang elaboration), computes exact SRAM macro tiling,
 area, padding waste, SRAM timing floor (CLK->Q + setup), and calibrated
@@ -19,11 +19,7 @@ import sys
 import tempfile
 import time
 
-DEFAULT_SRAM_BASE = os.environ.get(
-    "TSMC28_SRAM_BASE",
-    "/eda-tools/pdk/28nm-PDK/sram/Front_End/timing_power_noise/NLDM/"
-    "temn28hpcphssrammacros_110a",
-)
+DEFAULT_SRAM_BASE = os.environ.get("TSMC28_SRAM_BASE", "")
 DEFAULT_YOSYS = os.environ.get(
     "YOSYS_BIN",
     os.path.join(os.environ["OSS_CAD_BIN"], "yosys") if os.environ.get("OSS_CAD_BIN") else "yosys",
@@ -105,13 +101,15 @@ def parse_sram_lib(lib_path):
 
 
 def load_sram_catalog(sram_base):
-    """Load all 11 28nm-PDK SRAM macros keyed by (depth, width) and cell name."""
+    """Load all 11 legacy 28nm SRAM macros keyed by (depth, width) and cell name."""
+    if not sram_base:
+        raise FileNotFoundError("Missing legacy 28nm SRAM lib dir: set TSMC28_SRAM_BASE or pass --sram-base")
     by_dw = {}
     by_cell = {}
     for m in SRAM_MACROS:
         p = os.path.join(sram_base, m, "%s_ssg0p81v125c.lib" % m)
         if not os.path.isfile(p):
-            raise FileNotFoundError("Missing 28nm-PDK SRAM lib (run on eda node): %s" % p)
+            raise FileNotFoundError("Missing legacy 28nm SRAM lib (run on eda node): %s" % p)
         info = parse_sram_lib(p)
         by_dw[(info["depth"], info["width"])] = info
         by_cell[info["cell"].upper()] = info
@@ -272,7 +270,7 @@ def build_analytical_arrays(cfg):
 
 
 def calibrated_logic_area(mod, cfg, sram_mode):
-    """Calibrated 28nm PDK HPC+ logic+FF area model (µm²) from EXP-069/070 baselines."""
+    """Calibrated legacy 28nm logic+FF area model (µm²) from EXP-069/070 baselines."""
     rob_n = cfg.get("ROB_NUM", 256)
     iq_int = cfg.get("IQ_INT_SIZE", 32)
     iq_mem = cfg.get("IQ_MEM_SIZE", 64)
@@ -458,11 +456,11 @@ def eval_elab(mod, files_f, by_cell, yosys_bin, slang_so, sram_mode, sram_base):
 
 def main():
     print(
-        "WARNING: scripts/ppa_est.py is deprecated (models legacy 28nm PDK / 16-bank L1D; no 12nm PDK or L2/L3).\n"
-        "         Use rtl/scripts/fast_ppa.sh (--tier 1|2a|2b) on compute nodes for authoritative 12nm PDK PPA.",
+        "WARNING: scripts/ppa_est.py is deprecated (models legacy 28nm / 16-bank L1D; no 12nm commercial PDK or L2/L3).\n"
+        "         Use rtl/scripts/fast_ppa.sh (--tier 1|2a|2b) on compute nodes for authoritative 12nm commercial PDK PPA.",
         file=sys.stderr,
     )
-    ap = argparse.ArgumentParser(description="Tier 0 fast PPA estimator for AI-Huma (DEPRECATED: 28nm PDK)")
+    ap = argparse.ArgumentParser(description="Tier 0 fast PPA estimator for AI-Huma (DEPRECATED: legacy 28nm)")
     ap.add_argument("--module", default="all", help="Module name or 'all'")
     ap.add_argument("--mode", choices=["analytical", "elab", "both"], default="analytical")
     ap.add_argument("--sram-mode", choices=["real", "bb", "none"], default="real")

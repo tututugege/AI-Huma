@@ -2,13 +2,13 @@
 
 AI-Huma 是一个开源的 `rv64gc` + `Sv39` 乱序 RISC-V CPU 设计项目，采用“人定方向与验收标准，AI 完成探索、实现与验证”的协作模式。
 
-项目包含功能模型（`function-model`）、周期精确时序模型（`trace-model`）与可综合 SystemVerilog 实现（`rtl`）三套代码，在 `main` 分支上三者逐条指令行为一致、逐程序周期完全对齐，并已完成 Linux 启动与 12nm PDK 9T（含真实 VMC SRAM 宏）整核综合评估。
+项目包含功能模型（`function-model`）、周期精确时序模型（`trace-model`）与可综合 SystemVerilog 实现（`rtl`）三套代码，在 `main` 分支上三者逐条指令行为一致、逐程序周期完全对齐，并已完成 Linux 启动与 12nm 商用工艺（含真实 1RW SRAM 宏）整核综合评估。
 
 ## 微架构概览
 
 ![AI-Huma RV64GC + Sv39 Out-of-Order Microarchitecture](docs/assets/ai-huma-uarch.svg)
 
-AI-Huma 核心为 **8 宽超标量乱序处理器**，支持 `RV64GC`（含 `Zba/Zbb/Zbc/Zbs/Zicond`）与 `Sv39` 虚拟内存；全片 400 颗存储宏均采用严格同步 1RW 12nm PDK SRAM（`core_tile` 260 宏：`bpu` 126 + `icache` 16 + `dcache` 38 + `ptw/L2 TLB` 4 + `l2_cache` 76；`l3_subsys` 132 宏；`soc_sram` 8 宏），顶层划分为 `clk_core` 域的 **`core_tile`** 与独立 `clk_uncore` 域的 **`l3_subsys`**：
+AI-Huma 核心为 **8 宽超标量乱序处理器**，支持 `RV64GC`（含 `Zba/Zbb/Zbc/Zbs/Zicond`）与 `Sv39` 虚拟内存；全片 400 颗存储宏均采用严格同步 1RW 12nm 商用工艺 SRAM（`core_tile` 260 宏：`bpu` 126 + `icache` 16 + `dcache` 38 + `ptw/L2 TLB` 4 + `l2_cache` 76；`l3_subsys` 132 宏；`soc_sram` 8 宏），顶层划分为 `clk_core` 域的 **`core_tile`** 与独立 `clk_uncore` 域的 **`l3_subsys`**：
 
 - **前端（FDIP，3-Block Ahead）**：
   - 均衡 4 级块级分支预测器（`S0→S1→S2→S3`，126 颗纯 1RW 宏）：**BTB-X + 3-Block Ahead FTB-4K + Smart-uFTB**（S0 **Compact 2-Slot `uFTB-256` `32×8w` + `EXCL3` 2-bit SRRIP** 与 **AFTB-4K 8-Way 1-Bank**〔12 颗 `512×72` 宏〕按 `AFTB_PRIO` 双轨并行评估，含 `C1→W1` 在途旁路 + 12-bit 压缩偏移 + `FarHi-16` + 8K 主 FTB + `carried` slot-3 抢救）+ **Skew-TAGE** + Block-ITT + RAS + **Compact SC**（8 颗宽 1RW 宏、3 级 0-CAM RMW）+ **BackTAGE 4t**（8 颗宽 1RW 宏、`L={80,180,360,700}`）+ **直址 64 项 `LoopPredHw`**（0 CAM/LRU）+ S3 原地 `sc_patch` 回填 **64 项 Unified FTQ**（含 `pd_head` 单项寄存缓存与 8+8 空旁路加速）。
@@ -20,7 +20,7 @@ AI-Huma 核心为 **8 宽超标量乱序处理器**，支持 `RV64GC`（含 `Zba
 - **访存与三级 Cache 层次（全 1RW + 双时钟域解耦）**：
   - **LSU**：64 项 `ldmeta` + 24 项物理 `ReplayQueue` + 64 项侧挂 `RawQueue` + 64 项 STQ + **后提交 `4×64B` Micro-WCB**（2-bit `vcolor` VIPT 安全写合并缓冲，每拍最多 4 条已提交 store 原子退休入队、6-FF 年龄矩阵单口 64B 行排空、L2b 前递 + `RC_SBUF` 重叠重放），512 项 Store Sets 依赖预测 + Post-DTLB 32-bit PA 违例检查，支持 L1 推测唤醒与 STLF 前递。
   - **MMU**：64 项 L1 DTLB + 统一 L2 TLB（2048 项 4 路 1RW〔4 宏 `512×72`〕+ 8 项大页 CAM）+ 32 项 Sv39 PWC + 4 槽 DTLB 请求队列，PTW 查 L1D 缺失后直连 L2。
-  - **64 KiB 4 路 VIPT L1D（3 拍 Load-to-Use，38 宏）**：Load 拿 `VA[13:3]` 与 DTLB 并行索引，采用 **6 颗** VMC `sm12_hsrf_256x80_wm` 20-bit 全 PPN Tag 宏（4 Load + 1 Store + 1 Fill 快照）+ 空闲副本 3 拍纯 FF 3-Color 别名闭合（不动 Linux/L2）+ **1-Store-Port 64B 行写**（`DC_ST_NOBANK=1`，免 8-bank 字仲裁）+ **4 项** Load 优先 SWB + 16 项 MSHR + 8 项 WB + **Timely-Berti 统一预取器**（零除法器 3 级 `UniTab[32]` Timely-Stride L1 Near / L2 Far + Berti + `LATEFIX` 共享 `berti_hist` 延迟量测，L2 Far 与 Berti `st==2` 经纯 FF `ext_pf` 旁路直发 L2）。
+  - **64 KiB 4 路 VIPT L1D（3 拍 Load-to-Use，38 宏）**：Load 拿 `VA[13:3]` 与 DTLB 并行索引，采用 **6 颗** `256×80` 20-bit 全 PPN Tag 1RW 宏（4 Load + 1 Store + 1 Fill 快照）+ 空闲副本 3 拍纯 FF 3-Color 别名闭合（不动 Linux/L2）+ **1-Store-Port 64B 行写**（`DC_ST_NOBANK=1`，免 8-bank 字仲裁）+ **4 项** Load 优先 SWB + 16 项 MSHR + 8 项 WB + **Timely-Berti 统一预取器**（零除法器 3 级 `UniTab[32]` Timely-Stride L1 Near / L2 Far + Berti + `LATEFIX` 共享 `berti_hist` 延迟量测，L2 Far 与 Berti `st==2` 经纯 FF `ext_pf` 旁路直发 L2）。
   - **私有 L2（1 MiB，76 宏：`4× l2_bank` 68 宏 + `Bingo PHT` 8 宏）**：4-bank × 8-way 1RW（`bank_id_i` 同构实例，2-cycle Data MCP，含上游响应特化、`ext_pf_q[16]` > BOP〔27b→19b 无损双射压缩〕> Bingo 空间预取〔入口驱逐打拍去 CAM 优先编码〕，`L2_PF_MAX_INF=4` / `L2_PF_RES=1`）。
   - **异步 CDC + 共享 L3（`l3_subsys`，16 MiB，132 宏）**：`core_tile` 与 `l3_subsys` 通过 256-bit 5 通道 Gray-code 异步 FIFO 桥接；L3 为 4×同构 `l3_slice`（4 MiB/slice，16-way 1RW SRRIP NINE，4 象限 Data 读回流水 + `MASK_W=1` + `.LS` 轻睡眠 + `HotTagSkip` + 32 项两级 Step B Stream 预取，已去除冗余 `next_line`）。
 - **全片 SoC（`chip_top`）**：双层 Full-AXI4 互联（256-bit 缓存主干 / 64-bit 外设与片外 DDR 口，可选 128-bit DDR），集成 BootROM、64 KiB 片上 SRAM（8 宏）、CLINT、PLIC、UART16550、CRG 与 SysCtrl，支持从复位经 OpenSBI 启动完整 Linux。
@@ -76,8 +76,8 @@ flowchart LR
 
 四条核心工程护栏：
 
-1. **G0 → G2 → G3 两段式防重闸门**：先在 3–5 分钟子模块 DC + 等价/故障注入 + `fm_gate` 上过代码快审，再严格复用已归档的主干模块基线、**仅单跑 `*_new`** 12nm PDK Tier 2c DC，消灭重复 `*_base` 浪费。
-2. **客观证据直采 + 独立只读对抗评审**：由 `packet_builder.py` 直接从磁盘抓取 `git diff`、`qor.rpt`、`paths_top.json` 与原始门禁日志送独立只读 `Reviewer`，硬守四条红线——单模块关键路径零回退、100% 真 1RW SRAM、独立黄金模型等价+故障注入、并发/4-State X 态安全。
+1. **G0 → G2 → G3 两段式防重闸门**：先在 3–5 分钟子模块 DC + 等价/故障注入 + `fm_gate` 上过代码快审，再严格复用已归档的主干模块基线、**仅单跑 `*_new`** 12nm 商用工艺 Tier 2c DC，消灭重复 `*_base` 浪费。
+2. **客观证据直采 + 独立只读对抗评审**：由 `packet_builder.py` 直接从磁盘抓取 `git diff`、`qor.rpt`、`paths_top.json` 与原始门禁日志送独立只读 `Reviewer`，硬守四条红线——单模块改动路径关键时序零真实回退（未改动路径允许 `≤ 15 ps` EDA 噪声）、100% 真 1RW SRAM、独立黄金模型等价+故障注入、并发/4-State X 态安全。
 3. **Wave 合批签核 + 节点互斥调度**：多正交模块在独立 worktree 并行验墙，波次合批后统一跑 1 次 Linux 26 窗 / SPEC06 / 整核 Top DC；全部远程计算任务通过集群节点互斥锁统一调度（严禁同机混跑综合与仿真）。
 4. **分级合入红线（禁自动 `git push`）**：满足全部 5 条硬准入的严格 0-cycle 纯增益改动可走 `Fast-Track` 合入本地 `main`；任何改变周期/微架构的改动须进入 `Ready-to-Merge` 等 `Master` 终审签批，且全程**严禁自动 `git push`**。
 
@@ -94,7 +94,7 @@ flowchart LR
 ```text
 AI-Huma/
 ├── README.md, docs/          总仓库文档（导航见 docs/GUIDE.md）
-├── scripts/                  文档校验（doc_lint.py）与流程脚本（12nm PDK 综合入口见 rtl/scripts/fast_ppa.sh）
+├── scripts/                  文档校验（doc_lint.py）与流程脚本（12nm 商用工艺综合入口见 rtl/scripts/fast_ppa.sh）
 ├── function-model/           子模块：功能模型（librefcpu）
 ├── trace-model/              子模块：时序模型与架构探索平台
 └── rtl/                      子模块：SystemVerilog 实现与 Verilator 测试台
@@ -111,6 +111,7 @@ git submodule update --init
 ## 文档导航
 
 - [docs/GUIDE.md](docs/GUIDE.md)：文档总索引，按任务查找对应文档。
+- [docs/SOC_SPEC.md](docs/SOC_SPEC.md)：全片 SoC（`chip_top`）顶层引脚、物理地址映射、外设寄存器与开源复现边界。
 - [docs/WORKFLOW.md](docs/WORKFLOW.md)：开发、实验、验证与合入 `main` 的完整流程规范。
 - [docs/agent_flow/README.md](docs/agent_flow/README.md)：多 Agent 研发流水线（G0→G2→G3 闸门、独立对抗评审与 Wave 合批签核规范）。
 - [docs/MAIN_RECORDS.md](docs/MAIN_RECORDS.md)：`main` 分支权威性能、门禁与综合数据记录。

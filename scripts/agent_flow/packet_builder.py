@@ -249,7 +249,7 @@ def main():
                 lines.append("```")
             lines.append("")
 
-    lines.append("## 3. 12nm PDK 真实 DC 关键路径与面积对比（脚本直采）")
+    lines.append("## 3. 12nm 商用工艺真实 DC 关键路径与面积对比（脚本直采）")
     bq = parse_dc_qor(args.base_qor)
     nq = parse_dc_qor(args.new_qor)
     if args.char_summary and os.path.isfile(args.char_summary):

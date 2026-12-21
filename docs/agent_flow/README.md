@@ -13,7 +13,7 @@
 | `scripts/agent_flow/packet_builder.py` | 从 git diff（含完整内嵌 unified diff 与候选 SHA 核验）、DC QoR/`--extra-qor`/`paths_top.json`（含具体起终点）、SPEC06 与门禁日志直采客观证据生成自包含 `review_packet.md` |
 | `scripts/agent_flow/call_codex_review.sh` | 只读调用 `codex exec -s read-only`（通过 `CODEX_BIN` 或 `local.env` 解析路径），含串行锁、2 轮熔断与限额优雅挂起 |
 
-## 2. 配套 12nm PDK 高速真实 DC 综合路径
+## 2. 配套 12nm 商用工艺高速真实 DC 综合路径
 
 | 场景 | 脚本路径 | 耗时 | 用途 |
 |---|---|---|---|
