@@ -10,6 +10,7 @@
 
 | 日期 | 仓库 / 分支 | commit | 做了什么 | 验证 | 结论 |
 |---|---|---|---|---|---|
+| 2026-12-21 | 总仓库 `main` | 本行所在提交 | **推进三仓子模块指针至纯文档清理提交并推送全 4 仓 `origin/main`**：`function-model → c64973d`、`trace-model → 7037fb7`、`rtl → 2e6792e`（相对 `be7eaf0` 均为纯 `.md` 文档改动，零代码变化） | `doc_lint.py` 0 错（133 篇）；`check_csr_consistency.py` 17/17 PASS | 已合入 `main` 并推送全 4 仓 |
 | 2026-12-21 | 总仓库 `main` | 本行所在提交 | **`README.md` 术语统一并记录四仓文档清理（子模块指针暂未推进）**：将内部代号替换为通用微架构术语，修正 `Radix-4 DIV`，并将 `HotTagSkip` 纠正为「热点 Tag 跳写」；同步记录下述 5 个子仓文档清理提交 | `doc_lint.py` 0 错（133 篇）；`check_csr_consistency.py` 17/17 PASS | 已合入本地 `main`（未推送；子模块指针暂留待同步） |
 | 2026-12-21 | `rtl` `main` | `2e6792e` | **修正 `rtl/README.md` 与 `scripts/README.md` 的 `fm_gate` 用例数 `81 → 82`**（对齐 `scripts/ref_cycles.txt` 实际 82 项） | `ref_cycles.txt` 非空非注释行 = 82；`doc_lint.py` 0 错 | 已合入本地 `main`（未推送） |
 | 2026-12-21 | `rtl` `main` | `a26ccf2` | **活跃 `rtl/docs/`（28 份）脱敏并重建 `05-module-tracker.md`**：中性化商用工艺/角点/工具版本/宏名（保留真实 `SYNTH_SMIC12_SRAM`/`SYNTH_TSMC28_SRAM` 编译宏与 ISA 合规包 A/B/C 内容），修复 `axi_subsys.md` front-matter 相对链接并通过 `make tracker` 刷新模块清单 | `doc_lint.py` 0 错；`make tracker`（315 文件）；grep 无残余/无误替换 | 已合入本地 `main`（未推送） |
