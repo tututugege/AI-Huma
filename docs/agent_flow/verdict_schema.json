@@ -29,7 +29,7 @@
     "timing_audit": {
       "type": "string",
       "enum": ["PASS", "FAIL", "NA"],
-      "description": "PASS if critical path (WNS/CPL) does not regress on real 12nm PDK DC; FAIL if critical path regresses or evidence is invalid; NA only at G1."
+      "description": "PASS if Tier 2c real 12nm commercial DC meets REVIEW_POLICY Red Line 1 (no real regression on touched paths; <=15 ps untouched-path EDA jitter and <=2 non-critical DRC nets allowed as NIT); FAIL if violated or evidence is invalid; NA only at G1."
     },
     "summary": {
       "type": "string",
