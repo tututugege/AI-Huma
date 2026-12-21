@@ -14,6 +14,7 @@ AI-Huma/            总仓库：全项目文档（本目录）、GEMINI.md、.ag
 | 要做的事 | 看 |
 |---|---|
 | 第一次了解项目 | [../README.md](../README.md) |
+| 全片 SoC 地址映射、引脚、外设与复现边界 | [SOC_SPEC.md](SOC_SPEC.md) |
 | 规则：分支、提交、正确性、综合门禁、多 Agent 协作 | [WORKFLOW.md](WORKFLOW.md) |
 | 多 Agent 协作（`Master`/`Servant`/`Worker`/`Reviewer`） | [agent_flow/README.md](agent_flow/README.md)、[REVIEW_POLICY.md](agent_flow/REVIEW_POLICY.md) |
 | 待 `Master` 批复的合入候选（`Ready-to-Merge`） | [READY_TO_MERGE.md](READY_TO_MERGE.md) |
@@ -30,6 +31,7 @@ AI-Huma/            总仓库：全项目文档（本目录）、GEMINI.md、.ag
 
 | 文档 | 管什么 | 什么时候写 |
 |---|---|---|
+| [SOC_SPEC.md](SOC_SPEC.md) | 全片 SoC 外部规格、地址映射与开源/私有边界 | SoC 顶层接口或外设变化时 |
 | [WORKFLOW.md](WORKFLOW.md) | 全项目规则和流程 | 规则变化时 |
 | [TODO.md](TODO.md) | **唯一的**待办清单 | 随时；做完删掉，在 LOG 留一行 |
 | [LOG.md](LOG.md) | 每个 commit 一行 | 每次提交 |
