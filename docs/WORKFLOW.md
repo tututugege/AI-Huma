@@ -27,7 +27,7 @@
 | 大程序 | dhrystone、coremark（`rtl/programs/big`）、memory-stress；标准周期在 `trace-model/docs/PROJECT.md` |
 | Linux | `scripts/linux_check.sh <模拟器> <镜像>`，从复位到 `rv64 login:`（镜像路径按本地 `local.env` 配置） |
 | 调度检查 | `scripts/comb/comb_graph.py --check` |
-| small-LLC | `scripts/llc_small_check.sh`：64 KiB LLC 检查 DDR 写回路径 |
+| 静态与单测 | `make check`（组合调度检查 + `scripts/check_env_vars.py` 环境变量文档对齐 + VIPT 竞态 / SIMD / DirtyArray / ZeroCopy / STQ CAM 等价单测） |
 
 ### 3.2 rtl
 
