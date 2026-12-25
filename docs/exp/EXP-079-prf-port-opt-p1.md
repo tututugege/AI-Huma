@@ -25,7 +25,7 @@
 - [isu_iq.sv](../../rtl/rtl/backend/isu/isu_iq.sv)：新增 `PORT_NO_AMO`（port 12 `STD1` 屏蔽 `is_atomic`）与 `PORT_NO_F2I`（port 15/16 `FP0..1` 屏蔽 `dest_en && !dest_fp`），在入队预译码 `slot_cap_q` 阶段完成门控（[isu.md](../../rtl/docs/modules/isu.md)）。
 - [prf.sv](../../rtl/rtl/backend/prf/prf.sv)：整数读口 `27R → 24R`（`STD` 减口去 2R、`STD1` 去 INT `src1` 1R）、整数写口与 WB 旁路 `13W → 11W`（`INT_WL = WB_FP_BASE + 1`）、浮点读口 `12R → 11R`（[prf.md](../../rtl/docs/modules/prf.md)）。
 - [sdu.sv](../../rtl/rtl/backend/exu_fu/sdu.sv) & [exu.sv](../../rtl/rtl/backend/back_top/exu.sv)：`sdu` 参数化 `HAS_AMO`（`exu` 中例化为 `sdu #(.HAS_AMO(i == 0))`），`STD1` 成为纯 `src2` 直通（[exu_fu.md](../../rtl/docs/modules/exu_fu.md)）。
-- **前置 `mem_axi` Bugfix（[`c5f9d48`](../../rtl/rtl/core/core_tile/core_tile_mem.sv)）**：Linux 检查点 `s15_inst75000000`（周期 `2,904,719`）检出当 `l2_cache` `ic_switch_hold_q` 置 `suppress_ic=1` 强迫组合线 `ax_rd_resp_data[0] = 512'd0` 而 `ad_resp_valid[0]` 仍为 1 时，未寄存的 ICache 读数据被清零；于 [mem_axi.sv](../../rtl/rtl/core/core_tile/core_tile_mem.sv) 增加 `ic_resp_data_q` 锁存，与 `axi_cpu_port_adapter`（`CLEAR_ON_POP=1`）及模型 `SimCpu::icache_port_regs_seq()` 对齐（[mem_top.md](../../rtl/docs/modules/mem_top.md)）。
+- **前置 `mem_axi` Bugfix（[`c5f9d48`](../../rtl/rtl/core/core_tile/core_tile_mem.sv)）**：Linux 检查点 `s15_inst75000000`（周期 `2,904,719`）检出当 `l2_cache` `ic_switch_hold_q` 置 `suppress_ic=1` 强迫组合线 `ax_rd_resp_data[0] = 512'd0` 而 `ad_resp_valid[0]` 仍为 1 时，未寄存的 ICache 读数据被清零；于 [mem_axi.sv](../../rtl/rtl/core/core_tile/core_tile_mem.sv) 增加 `ic_resp_data_q` 锁存，与 `axi_cpu_port_adapter`（`CLEAR_ON_POP=1`）及模型 `SimCpu::icache_port_regs_seq()` 对齐（[core_tile.md](../../rtl/docs/modules/core_tile.md)）。
 
 ## 3. SPEC06 INT 全量 386/386 点性能评估（2 GHz，`PMU=1`）
 

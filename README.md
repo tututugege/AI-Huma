@@ -133,10 +133,10 @@ python3 scripts/comb/comb_graph.py --check                  # 校验组合逻辑
 
 # 2. rtl：需 Verilator 5.052+（Linux 开发机若系统版本较旧请先切 PATH）
 cd ../rtl
-bash scripts/lint.sh && bash scripts/lint_chip.sh
+bash scripts/lint.sh                                         # 全仓 42 目录 + lint_chip + lint_soc（双态）
 bash scripts/build_progs.sh                                  # 生成门禁程序 -> build/progs
 SOC_FM=1 CORE_OUT=$PWD/build/core_fm bash tb/core/build.sh  # 构建 core_tb（soc_top）
-bash scripts/fm_gate.sh $PWD/build/core_fm/obj/core_tb $PWD/build/gate  # 78/78 逐条对拍 + 0 周期差
+bash scripts/fm_gate.sh $PWD/build/core_fm/obj/core_tb $PWD/build/gate  # 84/84 逐条对拍 + 0 周期差
 ```
 
 SPEC06 评测、Linux 26 窗长测与 Synopsys DC 综合流程见 [docs/WORKFLOW.md](docs/WORKFLOW.md)。

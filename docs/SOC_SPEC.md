@@ -75,7 +75,7 @@
 | 类别 | 开源直接可复现（仅需公开工具链） | 依赖本地私有环境（未随仓库分发） |
 | --- | --- | --- |
 | 模型与微架构验证 | `function-model`、`trace-model`、`run_gate.sh`（62 基础）与 `run_gate_c.sh`（68 C 程序）、`comb_graph.py --check`、自建裸机/Linux 镜像启动 | SPEC CPU2006 / CPU2017 商业基准二进制与 SimPoint 检查点 |
-| RTL 仿真与对齐 | `rtl/scripts/lint.sh`（svlint + Verilator 5.052+）、`fm_gate.sh`（78/78 逐条对拍与 0 周期差）、`soc_gate.sh`（`chip_top` 全片 SoC 外设与复位门禁）、三仓 CSR 一致性检查 | 内部集群多节点批量分片调度配置（未跟踪的 `docs/SERVER.md` 与 `local.env`） |
+| RTL 仿真与对齐 | `rtl/scripts/lint.sh`（svlint + Verilator 5.052+）、`fm_gate.sh`（84/84 逐条对拍与 0 周期差）、`soc_gate.sh`（`chip_top` 全片 SoC 外设与复位门禁）、三仓 CSR 一致性检查 | 内部集群多节点批量分片调度配置（未跟踪的 `docs/SERVER.md` 与 `local.env`） |
 | 综合与物理评估 | Yosys + `yosys-slang` 开源逻辑深度与网表结构检查（`rtl/scripts/synth_module.sh`） | 商用 12nm 标准单元库、商用 SRAM 编译器实宏、Synopsys DC / PrimeTime 综合与签核时序评估 |
 
-外部用户无需商用 PDK 或商业基准即可完整复现三仓编译、全量 Lint、78 项逐拍对齐门禁、`chip_top` SoC 仿真以及 Linux 启动流程（参见 [../README.md](../README.md)「快速复现」与 [WORKFLOW.md](WORKFLOW.md) §3）。
+外部用户无需商用 PDK 或商业基准即可完整复现三仓编译、全量 Lint、84 项逐拍对齐门禁、`chip_top` SoC 仿真以及 Linux 启动流程（参见 [../README.md](../README.md)「快速复现」与 [WORKFLOW.md](WORKFLOW.md) §3）。

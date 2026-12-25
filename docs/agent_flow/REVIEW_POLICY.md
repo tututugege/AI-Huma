@@ -42,11 +42,11 @@
 - **组合结构改写必有等价测试**：凡改写关键组合逻辑结构（如选路树、年龄矩阵、旁路 mux、消元代数化简），必须附带形式等价或新旧并排随机对比测试（且已植入已知错误确认可抓到）。
 - **门禁必须基于最新提交实跑（纯文档补丁豁免与标准输出采认）**：禁止拿旧实验分支或未清旧产物的历史日志冒充当前代码结果。
   - **纯文档豁免**：若最终候选 `HEAD` 相对已完成全量门禁与 DC/PT 的代码提交 `<code_sha>` **仅改动 `.md` 文档**（经 `packet_builder.py` 脚本直采验证 `git diff --name-only <code_sha>..HEAD -- ':!*.md'` 为空且工作树洁净），允许沿用 `<code_sha>` 的 `lint`/`eq_test`/`fm_gate`/`linux26` 与 DC/PT 实测记录，仅须在 `HEAD` 上实跑 `doc_lint.py`（0 错误）即可，**不得**仅因纯文档提交未重跑仿真/综合而阻断放行。
-  - **标准门禁输出采认**：项目标准脚本 `fm_gate.sh` 报告 `PASS 78 FAIL 0 SKIP 0` 且 `cycles different from ref_cycles.txt: 0`，以及 `linux_segments_cmp.sh` / `align_check.py` 报告 `PASS=26 FAIL=0`（其中 `bins 0..N equal (X / Y non-empty bins)` 因 RTL 与 trace-model 恢复 stub 周期数天然相差 ~8k 拍而使两侧总 bin 数略异，属于脚本正常对齐口径，无 `first difference` 即代表全窗口 PT/UP 逐拍全等），均直接采认为有效通过证据，不得因该正常格式细节判 `REVISE`。
+  - **标准门禁输出采认**：项目标准脚本 `fm_gate.sh` 报告 `PASS 84 FAIL 0 SKIP 0` 且 `cycles different from ref_cycles.txt: 0`，以及 `linux_segments_cmp.sh` / `align_check.py` 报告 `PASS=26 FAIL=0`（其中 `bins 0..N equal (X / Y non-empty bins)` 因 RTL 与 trace-model 恢复 stub 周期数天然相差 ~8k 拍而使两侧总 bin 数略异，属于脚本正常对齐口径，无 `first difference` 即代表全窗口 PT/UP 逐拍全等），均直接采认为有效通过证据，不得因该正常格式细节判 `REVISE`。
 
 ### 红线 4：边缘安全与合入洁净度
 - 严查 RTL 高危并发边界：`flush` / `redirect` 同拍竞争、循环队列指针回绕、X 态与随机上电（`SOC_XINIT_UNIQUE=1`）、`` `ifdef SYNTHESIS `` 双版本行为等价、单口 SRAM 读写冲突优先级。
-- 采纳即删旧开关：合入前必须删除可启用的无用实验开关与可综合死分支；`ttg_cfg_pkg.sv` 须由 `make cfg` 生成；`rtl/docs/modules/*.md` 须完成 `WORKFLOW.md` §7.3 核对且 `doc_lint.py` 为 0 错误（零引用纯死辅助函数与不误导接口/约束的微小文档笔误按 §1 降级为 `NIT` 记入 `risks_to_record`）。
+- 采纳即删旧开关：合入前必须删除可启用的无用实验开关与可综合死分支；`ttg_cfg_pkg.sv` 须由 `make cfg` 生成；`rtl/docs/modules/*.md` 须完成 `WORKFLOW.md` §6.3 核对且 `doc_lint.py` 为 0 错误（零引用纯死辅助函数与不误导接口/约束的微小文档笔误按 §1 降级为 `NIT` 记入 `risks_to_record`）。
 
 ---
 
@@ -63,12 +63,12 @@
 3. **综合 ROI 裁决**：结合 SPEC06 386 实测收益（`PMU=1`）、预计面积变化与预计 RTL 复杂度，判断值不值得进入 RTL 实现。
 
 ### G3（终极铁关：`Fast-Track` 自动进本地 `main` vs `Ready-to-Merge`）
-1. 核对全部门禁全绿：`lint` 0 告警、`fm_gate` 78/78 0 FM/SVA 差、Linux 26 窗 PT/UP 100% 逐拍全等、定向/等价测试通过。
+1. 核对全部门禁全绿：`lint` 0 告警、`fm_gate` 84/84 0 FM/SVA 差、Linux 26 窗 PT/UP 100% 逐拍全等、定向/等价测试通过。
 2. 逐项审阅核心 RTL diff 的并发边界、复位/X 态、`ifdef SYNTHESIS` 一致性。
 3. 核对真实 12nm 商用工艺单模块 DC（Tier 2c 标准 `compile_ultra`，同约束带 DRC）：满足红线 1 分级门禁（改动路径无真实退化；未改动路径 `≤ 15 ps` 抖动或 `≤ 2` 条非关键 DRC 记 `NIT` 放行）。
 4. **严格判定 `fast_track_eligible`（`Fast-Track` 自动合入本地 `main` 资格）**——**以下 5 条全部满足才可填 `true`，只要有任意 1 条存疑一律填 `false`（降级进 `Ready-to-Merge` 等 `Master` 拍板）**：
    1. `trace-model/` 与 `function-model/` **0 行改动**（零参数/零基线变化）；
-   2. RTL `fm_gate` 78/78 与现有 `ref_cycles.txt` **严格 0 周期差**，且 Linux 26 窗 **PT/UP 100% 逐拍全等**；
+   2. RTL `fm_gate` 84/84 与现有 `ref_cycles.txt` **严格 0 周期差**，且 Linux 26 窗 **PT/UP 100% 逐拍全等**；
    3. 关键路径（WNS / CPL）在真实 12nm 商用工艺 DC 下满足红线 1（改动路径无退化，未改动路径波动在噪声带内），且至少具备一项明确纯增益（关键路径实质改善 / 面积净减 / 消除真实硬件缺陷或死代码）；
    4. 若改写组合结构，已提供有效等价检查或随机对拍验证；
-   5. 文档 §7.3、`doc_lint.py`、旧开关清理全部干净无遗留。
+   5. 文档 §6.3、`doc_lint.py`、旧开关清理全部干净无遗留。

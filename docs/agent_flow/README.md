@@ -55,7 +55,7 @@ flowchart TD
 1. **G0（纯 `explorer` Worker，0 次 `Reviewer` 消耗）**：多 worktree 跑 TMA + 论文调研 + Oracle 理想上限，收益不够直接写负面 `EXP-xxx` 归档。
 2. **G2（`Reviewer` 铁关：准不准动 RTL）**：`explorer` 完成硬件忠实 `trace-model` + **1 次** SPEC06 386（若 G1 已无开关实测可直接复用）+ 时序早筛 → `Servant` 跑 `packet_builder.py --gate G2` → `call_codex_review.sh --gate G2`。*(纯 0-cycle 或纯时序切拍优化跳过 G2 直进阶段 3。)*
 3. **G3（两段式防重放：`先代码/等价快审，后单侧重 DC`）**：
-   - **Stage 1（代码、等价与 3–5 分钟子模块局部 DC 快检）**：`rtl` Worker 在独立分支本地 commit，跑完 `doc_lint`、`lint`、改动子模块独立等价对拍+故障注入、`fm_gate 78/78` 与 **3–5 分钟改动子模块独立 DC**（证明新逻辑/目标墙达标）→ `Servant` 先调 **30 秒 Codex 代码/等价快审**，提前拦截角落 bug 或漏测，避免白跑 1–2 小时大模块 DC！
+   - **Stage 1（代码、等价与 3–5 分钟子模块局部 DC 快检）**：`rtl` Worker 在独立分支本地 commit，跑完 `doc_lint`、`lint`、改动子模块独立等价对拍+故障注入、`fm_gate 84/84` 与 **3–5 分钟改动子模块独立 DC**（证明新逻辑/目标墙达标）→ `Servant` 先调 **30 秒 Codex 代码/等价快审**，提前拦截角落 bug 或漏测，避免白跑 1–2 小时大模块 DC！
    - **Stage 2（复用基线、只跑单侧 `*_new` 大模块 DC）**：`main` 各大模块权威 Tier 2c DC 结果固定归档在 `$CLUSTER_DATA_DIR/dc_baselines/main_blocks/<block>/`（含 `MANIFEST.md`、`*_char.tcl`、`qor.rpt`、`paths_top.json`、`timing_summary.txt`）。**严禁 Worker 重复综合 `*_base`**——直接复用同约束归档基线、**仅跑 1 次 `*_new`**，再送 Codex G3 终审：
      - `verdict == APPROVE && fast_track_eligible == true` → 派 `merger` Worker 串行 rebase 复验，走 **`Fast-Track`** 合入本地 `main`（不自动 `git push`）；
      - `verdict == APPROVE && fast_track_eligible == false` → 写入 [../READY_TO_MERGE.md](../READY_TO_MERGE.md) 等 `Master` 批复；
@@ -71,10 +71,10 @@ flowchart TD
 
 1. **开发期并行（各模块独立 worktree，快速局部验证）**：
    - 先查基线 `*_char.tcl` 与 `tmp/timing_1ghz_audit/report.md` 锁定精确墙与晚到外部输入端口；
-   - **局部验证四件套**：① 定向等价对拍（`tests/<mod>_*eq` + 故障注入）与 `doc_lint`/`lint`；② `fm_gate 78/78`（与本分支 `ref_cycles.txt` 0 差）+ `soc_gate`；③ **3–5 分钟改动子模块独立 DC + 逐墙 STA 核查**（证明本模块每堵目标墙 `< 0.90 ns`）；④ 如需模块级 Tier 2c，**严格复用 `$CLUSTER_DATA_DIR/dc_baselines/main_blocks/` 基线、只跑 `*_new`**（不跑 `*_base`、不跑重复 Linux 26 窗、不跑重复 SPEC06 386、绝不跑整核 Top DC）；
+   - **局部验证四件套**：① 定向等价对拍（`tests/<mod>_*eq` + 故障注入）与 `doc_lint`/`lint`；② `fm_gate 84/84`（与本分支 `ref_cycles.txt` 0 差）+ `soc_gate`；③ **3–5 分钟改动子模块独立 DC + 逐墙 STA 核查**（证明本模块每堵目标墙 `< 0.90 ns`）；④ 如需模块级 Tier 2c，**严格复用 `$CLUSTER_DATA_DIR/dc_baselines/main_blocks/` 基线、只跑 `*_new`**（不跑 `*_base`、不跑重复 Linux 26 窗、不跑重复 SPEC06 386、绝不跑整核 Top DC）；
    - 先过 **30 秒 Codex 代码/等价快审**，再收尾模块局部验证。
 2. **波次合批与一次性整核验证**：
    - 本波次全部正交模块局部达标后，统一合入同一波次集成支（`exp/wave-<N>` + `rtl/wave-<N>`）；
-   - **仅跑 1 遍**整核全套门禁：`doc_lint` + 全仓 `lint` + `fm_gate 78/78` + `soc_gate` + 3 机分片 **`linux26`** + **1 次合并版 SPEC06 386**；
+   - **仅跑 1 遍**整核全套门禁：`doc_lint` + 全仓 `lint` + `fm_gate 84/84` + `soc_gate` + 3 机分片 **`linux26`** + **1 次合并版 SPEC06 386**；
    - **待全部目标波次合齐后，仅跑 1 遍权威 16C 整核 Top DC（`core_tile`）**并刷新 `$CLUSTER_DATA_DIR/dc_baselines/main_blocks/` 归档。
 3. **收益**：单模块 DC 耗时减半（省掉 100% `*_base` 重编）、消灭 Codex 返工导致的重型 DC 浪费、将 SPEC06 与 Linux 26 窗重复次数从 3–4 次压至 1 次。

@@ -3,7 +3,7 @@
 
 Checks:
   1. Broken relative markdown links across living docs
-  2. Stale/deleted keywords lingering in living docs (excludes archive/, LOG.md, MAIN_RECORDS.md, EXPLORATION.md,
+  2. Stale/deleted keywords lingering in living docs (excludes archive/, MAIN_RECORDS.md, EXPLORATION.md,
      docs/exp/EXP-*.md and rtl/docs/modules/). A line is skipped when it says the name is gone (HISTORICAL_NOTE_RE),
      and so is every line under a heading that does (e.g. the "已删除" sections of trace-model/docs/ENV_VARS.md).
   3. Oversized living docs (> 450 lines) that may need splitting/archiving
@@ -38,7 +38,6 @@ LIVING_FILES = [
 
 # Historical / append-only files exempt from stale-keyword and size checks
 EXEMPT_STALE = {
-    "docs/LOG.md",
     "docs/MAIN_RECORDS.md",
     "docs/EXPLORATION.md",
     "rtl/docs/deviations.md",
@@ -154,8 +153,8 @@ def main():
         with open(path, encoding="utf-8", errors="ignore") as fp:
             lines = fp.readlines()
 
-        # 1. Relative link check (skip historical logs & inline code spans)
-        if rel not in ("docs/LOG.md", "docs/MAIN_RECORDS.md"):
+        # 1. Relative link check (skip historical tables & inline code spans)
+        if rel not in ("docs/MAIN_RECORDS.md",):
             for idx, line in enumerate(lines, 1):
                 clean = CODE_SPAN_RE.sub("", line)
                 for m in LINK_RE.finditer(clean):
